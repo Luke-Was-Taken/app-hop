@@ -1,5 +1,6 @@
 const { contextBridge, ipcRenderer} = require('electron');
 
 contextBridge.exposeInMainWorld('appHop', {
-    selectApp: () => ipcRenderer.invoke('select-app')
+    selectApp: () => ipcRenderer.invoke('select-app'),
+    getRunningApps: () => ipcRenderer.invoke('get-running-apps'),
 });
