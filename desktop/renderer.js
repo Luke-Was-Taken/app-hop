@@ -1,5 +1,54 @@
 let shortcuts = [];
 let selectedAppPath = null;
+let actions = [];
+let recordedKeys = null;
+let isRecordingShortcut = false;
+function renderActions() {
+    const actionList = document.getElementById('actionList');
+    actionList.innerHTML = '';
+
+    actions.forEach((action, index) => {
+        const item = document.createElement('p');
+        item.textContent = `${index + 1}. ${action.type} - ${action.path}`;
+
+        const upButton = document.createElement('button');
+        upButton.textContent = '↑';
+
+        upButton.addEventListener('click', () => {
+            if (index === 0) return;
+
+            [actions[index - 1], actions[index]] =
+            [actions[index], actions[index - 1]];
+
+            renderActions();
+        });
+
+        const downButton = document.createElement('button');
+        downButton.textContent = '↓';
+
+        downButton.addEventListener('click', () => {
+            if (index === actions.length -1) return;
+
+            [actions[index + 1], actions[index]] =
+            [actions[index], actions[index + 1]];
+
+            renderActions();
+        });
+        
+        const removeButton = document.createElement('button');
+        removeButton.textContent = 'Remove';
+
+        removeButton.addEventListener('click', () => {
+            actions.splice(index, 1);
+            renderActions();
+        });
+
+        item.appendChild(upButton);
+        item.appendChild(downButton);
+        item.appendChild(removeButton);
+        actionList.appendChild(item);
+    });
+}
 function showPage(pageid) {
     const pages = document.querySelectorAll('main section');
 
@@ -81,39 +130,108 @@ showRunningAppsBtn.addEventListener('click', async () => {
             runningAppsList.textContent = 'Error: ' + error.message;
         }
     });
+document.getElementById('addActionBtn').addEventListener('click', () => {
+    const actionType = document.getElementById('actionType').value;
 
-document.getElementById('addShortcutBtn').addEventListener('click', () => {
-    const name = document.getElementById('shortcutName').ariaValueMax.trim();
+    if(!selectedAppPath) {
+        alert('Please select an app first.');
+        return;
+    }
+
+    const action = {
+        type: actionType,
+        path: selectedAppPath
+    };
+
+    actions.push(action);
+
+    renderActions();
+});
+
+document.getElementById('addShortcutBtn').addEventListener('click', async () => {
+    const name = document.getElementById('shortcutName').value.trim();
 
     if (!name) {
         alert('Please enter a shortcut name.');
         return;
     }
 
-    if (!selectedAppPath) {
-        alert('Please Select An Application First');
+    if (actions.length === 0) {
+        alert('Please add at least one action');
+        return;
+    }
+    if (!recordedKeys) {
+        alert('Please add a keyboard shortcut first.');
+        return;
+    }
+    const shortcut = {
+        name: name,
+        keys: recordedKeys,
+        actions: [...actions]
+    };
+
+    const registered = await window.appHop.registerShortcut(shortcut);
+
+    if(!registered) {
+        alert('Could not register this keyboard shortcut. It might already be in use.')
         return;
     }
 
-    const shortcut = {
-        name: name,
-        path: selectedAppPath
-    };
-
     shortcuts.push(shortcut);
 
-    const shortcutList = document.getElementById('shortcuList');
+    const shortcutList = document.getElementById('shortcutList');
 
     const button = document.createElement('button');
-    button.textContent = shortcut.name;
+    button.textContent = `${shortcut.name} (${shortcut.keys || 'No key assigned'})`;
 
     button.addEventListener('click', () => {
         alert('Launching will be connected soon!');
     });
 
     shortcutList.appendChild(button);
-
+    recordedKeys = null;
+    document.getElementById('shortcutKeys').textContent = 'No keyboard shortcut assigned';
+    actions = [];
+    document.getElementById('actionList').innerHTML = '';
     document.getElementById('shortcutName').value = '';
     selectedAppPath = null;
     document.getElementById('selectedApp').textContent = 'No App Selected';
+});
+
+document.getElementById('recordShortcutBtn').addEventListener('click', () => {
+    isRecordingShortcut = true;
+    document.getElementById('shortcutKeys').textContent = 'Press your shortcut keys'
+});
+
+document.addEventListener('keydown', (event) => {
+    if (!isRecordingShortcut) return;
+
+    event.preventDefault();
+
+    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
+        return;
+    }
+
+    const keys = [];
+
+    if (event.ctrlKey) keys.push('Ctrl');
+    if (event.altKey) keys.push('Alt');
+    if (event.shiftKey) keys.push('Shift');
+
+    keys.push(event.key.length === 1 ? event.key.toUpperCase() : event.key);
+
+    recordedKeys = keys.join (' + ');
+
+    document.getElementById('shortcutKeys').textContent = recordedKeys;
+    isRecordingShortcut = false;
+});
+
+document.addEventListener('keyup', (event) => {
+    if (!isRecordingShortcut) return;
+
+    if (['Control', 'Alt', 'Shift'].includes(event.key)) {
+        recordedKeys = event.key;
+        document.getElementById('shortcutKeys').textContent = recordedKeys;
+        isRecordingShortcut = false;
+    }
 });

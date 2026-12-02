@@ -12,5 +12,8 @@
   "type": "commonjs",
   "devDependencies": {
     "electron": "^45.5.0"
+  },
+  "dependencies": {
+    "uiohook-napi": "^1.5.5"
   }
 }

@@ -29,6 +29,10 @@
 
         <label for="shortcutName">Shortcut name:</label>
         <input type="text" id="shortcutName" placeholder="Example: Open Chrome">
+        <br><br>
+
+        <button id="recordShortcutBtn">Set Keyboard Shortcut</button>
+        <p id="shortcutKeys">No keyboard shortcut assigned</p>
 
         <br><br>
 
@@ -39,6 +43,18 @@
         <p id="selectedApp">No App Selected</p>
         <button id ="showRunningAppsBtn">Choose Running App</button>
         <div id="runningAppsList"></div>
+        <h3>Actions</h3>
+
+        <select id="actionType">
+            <option value="launch">Launch</option>
+            <option value="minimise">Minimise</option>
+            <option value="hide">Hide</option>
+            <option value="Close">Close</option>
+        </select>
+
+        <button id="addActionBtn">Add Action</button>
+
+        <div id="actionList"></div>
 
         <br>
 
