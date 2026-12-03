@@ -1,9 +1,133 @@
 const { app, BrowserWindow, ipcMain, dialog, globalShortcut, shell } = require('electron');
 const { execFile } = require('child_process');
 const { uIOhook, UiohookKey } = require('uiohook-napi');
+const { windowManager } = require('node-window-manager');
+const koffi = require('koffi');
+const user32 = koffi.load('user32.dll');
+const postMessage = user32.func('bool __stdcall PostMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam)');
+
+function getKeyName(keycode) {
+    if (keycode === 3653) return 'Pause';
+
+    return Object.keys(UiohookKey).find(
+        name => UiohookKey[name] === keycode
+    );
+}
+
+function normalizeKeyName(keyName) {
+    const aliases = {
+        'Control': 'Ctrl',
+        'ControlRight': 'Ctrl',
+        'CtrlRight': 'Ctrl',
+        'AltRight': 'Alt',
+        'ShiftRight': 'Shift',
+        'MetaRight': 'Meta'
+    };
+
+    return aliases[keyName] || keyName;
+}
+
+const pressedKeys = new Set();
+const savedShortcuts = new Map();
+const triggeredShortcuts = new Set();
+
+function setTaskbarButton(action, windowHandle) {
+    const script = `
+    Add-Type @'
+    using System;
+    using System.Runtime.InteropServices;
+    
+    [ComImport]
+    [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
+    class TaskbarList {}
+    
+    [ComImport]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("56FDF342-FD6D-11d0-958A-006097C9A090")]
+    interface ITaskbarList {
+    void HrInit();
+    void AddTab(IntPtr hwnd);
+    void DeleteTab(IntPtr hwnd);
+    void ActivateTab(IntPtr hwnd);
+    void SetActiveAlt(IntPtr hwnd);
+    }
+    
+    public class TaskbarControl {
+    public static void SetButton(IntPtr hwnd, bool show) {
+    ITaskbarList taskbar = (ITaskbarList)new TaskbarList();
+    taskbar.HrInit();
+    
+    if (show) {
+    taskbar.AddTab(hwnd);
+   } else {
+        taskbar.DeleteTab(hwnd);
+    }
+    }
+}
+'@
+
+[TaskbarControl]::SetButton([IntPtr]${windowHandle}, ${action === 'show' ? '$true' : '$false'})
+`;
+
+execFile(
+    'powershell.exe',
+    ['-NoProfile', '-Command', script],
+    { windowsHide: true },
+    error => {
+        if (error) console.error('Taskbar control failed', error);
+    }
+);
+}
+
+function controlAppWindow(action) {
+    if (['minimise', 'hide', 'show'].includes(action.type)) {
+        const targetPath = action.path.toLowerCase();
+
+        const matchingWindows = windowManager.getWindows().filter(
+            window => 
+                window.path &&
+                window.path.toLowerCase() === targetPath &&
+                window.getTitle().trim() !== '' &&
+                !['Default IME', 'MSCTFIME UI'].includes(window.getTitle().trim())
+        );
+
+        matchingWindows.forEach(window => {
+           if (action.type === 'minimise') {
+            window.minimize();
+           } else if (action.type === 'hide') {
+            setTaskbarButton('hide', window.id);
+           } else if (action.type === 'show') {
+            setTaskbarButton('show', window.id);
+           }
+        });
+
+        return;
+    }
+
+    if (action.type === 'close') {
+        const targetPath = action.path.toLowerCase();
+
+        const matchingWindows = windowManager.getWindows().filter(
+            window =>
+                window.path &&
+            window.path.toLowerCase() === targetPath &&
+            window.getTitle().trim() !== '' &&
+            !['Default IME', 'MSCTFIME UI'].includes(window.getTitle().trim())
+        );
+
+        matchingWindows.forEach(window => {
+            postMessage(window.id, 0x0010, 0, 0);
+        });
+
+        return;
+    }
+}
+
+let mainWindow;
 
 function createWindow() {
-    const window = new BrowserWindow({
+
+    mainWindow = new BrowserWindow({
 width: 1100,
 height: 700,
 title: 'App Hop',
@@ -13,7 +137,7 @@ webPreferences: {
     contextIsolation: true
 }
 });
-window.loadFile('index.html')
+mainWindow.loadFile('index.html')
 }
 
 ipcMain.handle('select-app', async () => {
@@ -79,27 +203,21 @@ return new Promise((resolve, reject) => {
     });
 });
 ipcMain.handle('register-shortcut', (event, shortcut) => {
-    const accelerator = shortcut.keys.split(' + ').join('+');
-
     try {
-        console.log('Trying to register:', accelerator);
-        const success = globalShortcut.register(accelerator, () => {
-            console.log(`Shortcut triggered: ${shortcut.name}`);
+        const keys = shortcut.keys
+        .split(' + ')
+        .map(key => normalizeKeyName(key))
+        .sort()
+        .join(' + ');
 
-            shortcut.actions.forEach(action => {
-                console.log('Action received:', action);
+        if (savedShortcuts.has(keys)) {
+            return false;
+        }
+        savedShortcuts.set(keys, shortcut);
 
-                if (action.type === 'launch') {
-                    shell.openPath(action.path).then(error => {
-                        if(error) console.error('Launch failed:', error);
-                    });
-                }
-            });
-        });
-        console.log('Registration succesful:', success);
-        return success;
+        return true;
     } catch (error) {
-        console.error('Shortcut creation error:', error);
+        console.error('Shortcut saving error:', error);
         return false;
     }
 });
@@ -107,19 +225,54 @@ ipcMain.handle('register-shortcut', (event, shortcut) => {
 app.whenReady().then(() => {
     createWindow();
 
-    console.log('Keyboard key map:', UiohookKey);
-    
     uIOhook.on('keydown', event => {
-        console.log(
-            'Key pressed:',
-            event.keycode,
-            UiohookKey[event.keycode]
-        );
-});
+        try {
+            const keyName = normalizeKeyName(getKeyName(event.keycode));
+            console.log('Physical key:', keyName, 'Keycode:', event.keycode);
+
+            if (!keyName) return;
+
+            pressedKeys.add(keyName);
+            mainWindow?.webContents.send('physical-keydown', keyName);
+            const keys = [...pressedKeys].sort().join(' + ');
+            const shortcut = savedShortcuts.get(keys);
+
+            if (shortcut && !triggeredShortcuts.has(keys)) {
+                triggeredShortcuts.add(keys);
+
+                shortcut.actions.forEach(action => {
+                    if (action.type === 'launch') {
+                        shell.openPath(action.path).then(error => {
+                            if (error) console.error('Launch failed:', error);
+                        });
+                    } else {
+                        controlAppWindow(action);
+                    }
+                });
+            }
+        } catch (error) {
+            console.error('Keyboard error:', error);
+        }
+    });
+
+    uIOhook.on('keyup', event => {
+        try {
+            const keyName = normalizeKeyName(getKeyName(event.keycode));
+
+            if (keyName) {
+                mainWindow?.webContents.send('physical-keyup', keyName);
+                pressedKeys.delete(keyName);
+                triggeredShortcuts.clear();
+            }
+        } catch (error) {
+            console.error('Keyboard error:', error);
+        }
+    });
 
     uIOhook.start();
 });
-app.on('will-quit', () => {
+app.on('before-quit', () => {
+    uIOhook.stop();
     globalShortcut.unregisterAll();
 });
 app.on('window-all-closed', () => {

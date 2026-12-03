@@ -235,3 +235,94 @@ document.addEventListener('keyup', (event) => {
         isRecordingShortcut = false;
     }
 });
+
+const keyboardRows = [
+  ['Esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12'],
+  ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'Backspace'],
+  ['Tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
+  ['Caps', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'Enter'],
+  ['Shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'Shift'],
+  ['Ctrl', 'Win', 'Alt', 'Space', 'Alt', 'Fn', 'Menu', 'Ctrl']
+];
+
+function renderKeyboard() {
+    const keyboardDisplay = document.getElementById('keyboardDisplay');
+
+    keyboardRows.forEach(row => {
+        const rowElement = document.createElement('div');
+        rowElement.classList.add('keyboard-row');
+
+        row.forEach(key => {
+            const button = document.createElement('button');
+            button.textContent = key;
+            button.classList.add('keyboard-key');
+            button.dataset.key = key;
+
+            if (['Backspace', 'Enter', 'Tab'].includes(key)) {
+                button.classList.add('wide');
+            }
+
+            if(key === 'Space') {
+                button.classList.add('space');
+            }
+
+            button.addEventListener('click', () => {
+                button.classList.add('pressed');
+
+                setTimeout(() => {
+                    button.classList.remove('pressed');
+                }, 150);
+            });
+
+            rowElement.appendChild(button);
+        });
+
+        keyboardDisplay.appendChild(rowElement);
+    });
+}
+
+renderKeyboard();
+
+function updatePhysicalKey(keyName, isPressed) {
+    const aliases = {
+        'Escape': 'Esc',
+        'Return': 'Enter',
+        'Space': 'Space',
+        'Control': 'Ctrl;',
+        'ControlRight': 'Ctrl',
+        'CtrlRight': 'Ctrl',
+        'AltRight': 'Alt',
+        'ShiftRight': 'Shift',
+        'Meta': 'Win',
+        'MetaRight': 'Win',
+        'Backquote': '`',
+        'Minus': '-',
+        'Equal': '=',
+        'BracketLeft': '[',
+        'BracketRight': ']',
+        'Backslash': '\\',
+        'Comma': ',',
+        'Period': '.',
+        'Quote': "'",
+        'Semicolon': ';',
+        'Slash': '/',
+        'CapsLock': 'Caps',
+        'Tab': 'Tab'
+    };
+
+    const key = aliases[keyName] || keyName;
+
+    document.querySelectorAll('.keyboard-key').forEach(button => {
+        if (button.dataset.key.toLowerCase() === key.toLowerCase()) {
+            button.classList.toggle('pressed', isPressed);
+        }
+    });
+}
+
+window.appHop.onPhysicalKeyDown(keyName => {
+    updatePhysicalKey(keyName, true);
+});
+
+window.appHop.onPhysicalKeyUp(keyName => {
+    updatePhysicalKey(keyName, false);
+});
