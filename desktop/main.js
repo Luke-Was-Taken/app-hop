@@ -21,7 +21,8 @@ function normalizeKeyName(keyName) {
         'CtrlRight': 'Ctrl',
         'AltRight': 'Alt',
         'ShiftRight': 'Shift',
-        'MetaRight': 'Meta'
+        'Meta': 'Win',
+        'MetaRight': 'Win'
     };
 
     return aliases[keyName] || keyName;
@@ -276,7 +277,10 @@ app.whenReady().then(() => {
             if (keyName) {
                 mainWindow?.webContents.send('physical-keyup', keyName);
                 pressedKeys.delete(keyName);
-                triggeredShortcuts.clear();
+
+                if (pressedKeys.size === 0) {
+                    triggeredShortcuts.clear();
+                }
             }
         } catch (error) {
             console.error('Keyboard error:', error);

@@ -24,6 +24,25 @@ function renderActions() {
             renderActions();
         });
 
+        function updateDashboard() {
+            document.getElementById('totalShortcuts').textContent = shortcuts.length;
+
+            document.getElementById('activeShortcuts').textContent =
+            shortcuts.filter(shortcut => shortcut.enabled).length;
+
+            document.getElementById('dashboardKeyPresses').textContent =
+            totalKeyPresses;
+
+            const uniqueApps = new Set(
+                shortcuts.flatMap(shortcut =>
+                    shortcut.actions.map(action => action.path)
+                )
+            );
+
+            document.getElementById('appsConfigured').textContent =
+            uniqueApps.size;
+        }
+
         const downButton = document.createElement('button');
         downButton.textContent = '↓';
 
@@ -181,6 +200,7 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
     }
 
     shortcuts.push(shortcut);
+    updateDashboard();
 
     const shortcutList = document.getElementById('shortcutList');
 
@@ -201,15 +221,17 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
         shortcut.enabled = !shortcut.enabled;
 
         toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+        updateDashboard();
 
         const updated = await window.appHop.setShortcutEnabled(
         shortcut.keys,
         shortcut.enabled
     );
 
-    if (!updated) {
-       shortcut.enabled = previousState;
-       toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+    if (!update) {
+        shortcut.enabled = previousState;
+        toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+        updateDashboard();
     }
     });
 
@@ -450,6 +472,26 @@ function updateKeyboardAnalytics() {
     : 'None';
 }
 
+function updateDashboard() {
+    document.getElementById('totalShortcuts').textContent =
+    shortcuts.length;
+
+    document.getElementById('activeShortcuts').textContent =
+    shortcuts.filter(shortcut => shortcut.enabled).length;
+
+    document.getElementById('dashboardKeyPresses').textContent =
+    totalKeyPresses;
+
+    const uniqueApps = new Set(
+        shortcuts.flatMap(shortcut =>
+            shortcut.actions.map(action => action.path)
+        )
+    );
+
+    document.getElementById('appsConfigured').textContent =
+    uniqueApps.size;
+}
+
 window.appHop.onPhysicalKeyDown(keyName => {
 
     if (!heldAnalyticsKeys.has(keyName)) {
@@ -457,19 +499,22 @@ window.appHop.onPhysicalKeyDown(keyName => {
         heldAnalyticsKeys.add(keyName);
         totalKeyPresses++;
 
+        keyCounts[keyName] = (keyCounts[keyName] || 0) + 1;
+
         if (['Ctrl', 'Shift', 'Alt', 'Win'].includes(keyName)) {
             modifierCounts[keyName]++;
-        } else {
-            keyCounts[keyName] = (keyCounts[keyName] || 0) + 1;
         }
 
         updateKeyboardAnalytics();
+        updateDashboard();
     }
 
     updatePhysicalKey(keyName, true);
 });
 
 window.appHop.onPhysicalKeyUp(keyName => {
+
+    updateDashboard();
 
     heldAnalyticsKeys.delete(keyName);
 

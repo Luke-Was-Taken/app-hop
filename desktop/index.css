@@ -66,3 +66,28 @@ main {
 .keyboard-key.space {
     width: 300px;
 }
+
+.dashboardCards {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 20px;
+    margin-top: 30px;
+}
+
+.dashboardCard {
+    background-color: #1e1e1e;
+    padding: 20px;
+    border-radius: 12px;
+    border: 1px solid #333;
+}
+
+.dashboardCard h3 {
+    margin-top: 0;
+    color: #aaa;
+}
+
+.dashboardCard p {
+    font-size: 28px;
+    font-weight: bold;
+    margin-bottom: 0;
+}
