@@ -222,14 +222,28 @@ ipcMain.handle('register-shortcut', (event, shortcut) => {
     }
 });
 
+ipcMain.handle('set-shortcut-enabled', (event, shortcutKeys, enabled) => {
+    const keys = shortcutKeys
+    .split(' + ')
+    .map(key => normalizeKeyName(key))
+    .sort()
+    .join(' + ');
+
+    const shortcut = savedShortcuts.get(keys);
+
+    if (!shortcut) return false;
+
+    shortcut.enabled = enabled;
+    return true;
+})
+
 app.whenReady().then(() => {
     createWindow();
 
     uIOhook.on('keydown', event => {
         try {
             const keyName = normalizeKeyName(getKeyName(event.keycode));
-            console.log('Physical key:', keyName, 'Keycode:', event.keycode);
-
+            
             if (!keyName) return;
 
             pressedKeys.add(keyName);
@@ -237,7 +251,7 @@ app.whenReady().then(() => {
             const keys = [...pressedKeys].sort().join(' + ');
             const shortcut = savedShortcuts.get(keys);
 
-            if (shortcut && !triggeredShortcuts.has(keys)) {
+            if (shortcut && shortcut.enabled !== false && ! triggeredShortcuts.has(keys)) {
                 triggeredShortcuts.add(keys);
 
                 shortcut.actions.forEach(action => {

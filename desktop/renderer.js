@@ -2,6 +2,7 @@ let shortcuts = [];
 let selectedAppPath = null;
 let actions = [];
 let recordedKeys = null;
+let recordedKeysDisplay = null;
 let isRecordingShortcut = false;
 function renderActions() {
     const actionList = document.getElementById('actionList');
@@ -167,7 +168,9 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
     const shortcut = {
         name: name,
         keys: recordedKeys,
-        actions: [...actions]
+        displayKeys: recordedKeysDisplay,
+        actions: [...actions],
+        enabled: true
     };
 
     const registered = await window.appHop.registerShortcut(shortcut);
@@ -181,14 +184,38 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
 
     const shortcutList = document.getElementById('shortcutList');
 
+    const shortcutItem = document.createElement('div');
+
     const button = document.createElement('button');
-    button.textContent = `${shortcut.name} (${shortcut.keys || 'No key assigned'})`;
+    button.textContent = `${shortcut.name} (${shortcut.displayKeys})`;
 
     button.addEventListener('click', () => {
         alert('Launching will be connected soon!');
     });
 
-    shortcutList.appendChild(button);
+    const toggleButton = document.createElement('button');
+    toggleButton.textContent = 'On';
+
+    toggleButton.addEventListener('click', async () => {
+        const previousState = shortcut.enabled;
+        shortcut.enabled = !shortcut.enabled;
+
+        toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+
+        const updated = await window.appHop.setShortcutEnabled(
+        shortcut.keys,
+        shortcut.enabled
+    );
+
+    if (!updated) {
+       shortcut.enabled = previousState;
+       toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+    }
+    });
+
+    shortcutItem.appendChild(button);
+    shortcutItem.appendChild(toggleButton);
+    shortcutList.appendChild(shortcutItem);
     recordedKeys = null;
     document.getElementById('shortcutKeys').textContent = 'No keyboard shortcut assigned';
     actions = [];
@@ -202,6 +229,54 @@ document.getElementById('recordShortcutBtn').addEventListener('click', () => {
     isRecordingShortcut = true;
     document.getElementById('shortcutKeys').textContent = 'Press your shortcut keys'
 });
+
+const shiftedSymbols = {
+    '1': '!',
+    '2': '@',
+    '3': '#',
+    '4': '$',
+    '5': '%',
+    '6': '^',
+    '7': '&',
+    '8': '*',
+    '9': '(',
+    '0': ')',
+    '-': '_',
+    '=': '+',
+    '[': '{',
+    ']': '}',
+    '\\': '|',
+    ';': ':',
+    "'": '"',
+    ',': '<',
+    '.': '>',
+    '/': '?',
+    '`': '~',
+};
+
+const shiftedSymbolToBase = {
+    '!': '1',
+    '@': '2',
+    '#': '3',
+    '$': '4',
+    '%': '5',
+    '^': '6',
+    '&': '7',
+    '*': '8',
+    '(': '9',
+    ')': '0',
+    '_': '-',
+    '+': '=',
+    '{': '[',
+    '}': ']',
+    '|': '\\',
+    ':': ';',
+    '"': "'",
+    '<': ',',
+    '>': '.',
+    '?': '/',
+    '~': '`',
+};
 
 document.addEventListener('keydown', (event) => {
     if (!isRecordingShortcut) return;
@@ -218,22 +293,49 @@ document.addEventListener('keydown', (event) => {
     if (event.altKey) keys.push('Alt');
     if (event.shiftKey) keys.push('Shift');
 
-    keys.push(event.key.length === 1 ? event.key.toUpperCase() : event.key);
+    const baseKey = shiftedSymbolToBase[event.key] || event.key;
 
-    recordedKeys = keys.join (' + ');
+    const key = baseKey === ' '
+    ? 'Space'
+    : baseKey.length === 1
+    ? baseKey.toUpperCase()
+    : baseKey;
 
-    document.getElementById('shortcutKeys').textContent = recordedKeys;
+    keys.push(key);
+    recordedKeys = keys.join(' + ');
+
+    const displayKey = event.shiftKey && shiftedSymbols[baseKey]
+    ? shiftedSymbols[baseKey]
+    : baseKey === ' '
+    ? 'Space'
+    : baseKey.length === 1
+    ? (event.shiftKey ? baseKey.toUpperCase() : baseKey.toLowerCase())
+    : baseKey;
+
+    const displayKeys = [...keys.slice(0, -1), displayKey];
+    recordedKeysDisplay = displayKeys.join(' + ');
+
+    document.getElementById('shortcutKeys').textContent = recordedKeysDisplay;
     isRecordingShortcut = false;
 });
 
 document.addEventListener('keyup', (event) => {
     if (!isRecordingShortcut) return;
 
-    if (['Control', 'Alt', 'Shift'].includes(event.key)) {
-        recordedKeys = event.key;
-        document.getElementById('shortcutKeys').textContent = recordedKeys;
-        isRecordingShortcut = false;
-    }
+    const modifierNames = {
+        Control: 'Ctrl',
+        Alt: 'Alt',
+        Shift: 'Shift',
+        Meta: 'Win'
+    };
+
+    if (!modifierNames[event.key]) return;
+
+    recordedKeys = modifierNames[event.key];
+    recordedKeysDisplay = recordedKeys;
+
+    document.getElementById('shortcutKeys').textContent = recordedKeysDisplay
+    isRecordingShortcut = false;
 });
 
 const keyboardRows = [
@@ -288,7 +390,7 @@ function updatePhysicalKey(keyName, isPressed) {
         'Escape': 'Esc',
         'Return': 'Enter',
         'Space': 'Space',
-        'Control': 'Ctrl;',
+        'Control': 'Ctrl',
         'ControlRight': 'Ctrl',
         'CtrlRight': 'Ctrl',
         'AltRight': 'Alt',
@@ -318,11 +420,58 @@ function updatePhysicalKey(keyName, isPressed) {
         }
     });
 }
+let totalKeyPresses = 0;
+
+const keyCounts = {};
+
+const modifierCounts = {
+    Ctrl: 0,
+    Shift: 0,
+    Alt: 0,
+    Win: 0,
+};
+
+const heldAnalyticsKeys = new Set();
+
+function updateKeyboardAnalytics() {
+    document.getElementById('totalKeyPresses').textContent = totalKeyPresses;
+    const mostPressed = Object.entries(keyCounts)
+    .sort((a, b) => b[1] - a[1])[0];
+
+    document.getElementById('mostPressedKey').textContent =
+    mostPressed ? `${mostPressed[0]} (${mostPressed[1]} times)` : 'None';
+
+    const mostUsed = Object.entries(modifierCounts)
+    .sort((a,b) => b[1] - a[1])[0];
+
+    document.getElementById('mostUsedModifier').textContent =
+    mostUsed && mostUsed[1] > 0
+    ? `${mostUsed[0]} (${mostUsed[1]} times)`
+    : 'None';
+}
 
 window.appHop.onPhysicalKeyDown(keyName => {
+
+    if (!heldAnalyticsKeys.has(keyName)) {
+
+        heldAnalyticsKeys.add(keyName);
+        totalKeyPresses++;
+
+        if (['Ctrl', 'Shift', 'Alt', 'Win'].includes(keyName)) {
+            modifierCounts[keyName]++;
+        } else {
+            keyCounts[keyName] = (keyCounts[keyName] || 0) + 1;
+        }
+
+        updateKeyboardAnalytics();
+    }
+
     updatePhysicalKey(keyName, true);
 });
 
 window.appHop.onPhysicalKeyUp(keyName => {
+
+    heldAnalyticsKeys.delete(keyName);
+
     updatePhysicalKey(keyName, false);
 });
