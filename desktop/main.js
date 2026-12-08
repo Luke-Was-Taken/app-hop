@@ -1,5 +1,7 @@
-const { app, BrowserWindow, ipcMain, dialog, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, globalShortcut, shell, Tray, Menu } = require('electron');
 const { execFile } = require('child_process');
+const fs = require('fs');
+const path = require('path');
 const { uIOhook, UiohookKey } = require('uiohook-napi');
 const { windowManager } = require('node-window-manager');
 const koffi = require('koffi');
@@ -31,6 +33,88 @@ function normalizeKeyName(keyName) {
 const pressedKeys = new Set();
 const savedShortcuts = new Map();
 const triggeredShortcuts = new Set();
+
+const dataPath = path.join(app.getPath('userData'), 'app-hop-data.json');
+let appData = {
+    shortcuts: [],
+    settings: {
+        startWithWindows: true,
+        theme: 'dark',
+        accent: 'black',
+        keyboardAnalytics: true
+    },
+    analytics: {
+        totalKeyPresses: 0,
+        keyCounts: {},
+        modifierCounts: {
+            Ctrl: 0,
+            Shift: 0,
+            Alt: 0,
+            Win: 0,
+        }
+    }
+};
+
+function loadData() {
+    try {
+        if (fs.existsSync(dataPath)) {
+            const fileData = fs.readFileSync(dataPath, 'utf8');
+            const parsedData = JSON.parse(fileData);
+
+            if (Array.isArray(parsedData.shortcuts)) {
+                appData.shortcuts = parsedData.shortcuts;
+            }
+
+            if (parsedData.settings && typeof parsedData.settings === 'object') {
+                appData.settings = {
+                    ...appData.settings,
+                    ...parsedData.settings
+                };
+            }
+            if (parsedData.analytics && typeof parsedData.analytics === 'object') {
+                appData.analytics = {
+                    ...appData.analytics,
+                    ...parsedData.analytics,
+                    keyCounts: parsedData.analytics.keyCounts || {},
+                    modifierCounts: {
+                        ...appData.analytics.modifierCounts,
+                        ...(parsedData.analytics.modifierCounts || {})
+                    }
+                };
+            }
+        }
+    } catch (error) {
+        console.error('Could not load App Hop data:', error);
+    }
+
+    savedShortcuts.clear();
+
+    for (const shortcut of appData.shortcuts) {
+        if (shortcut && typeof shortcut.keys === 'string') {
+            const keys = shortcut.keys
+            .split(' + ')
+            .map(key => normalizeKeyName(key))
+            .sort()
+            .join(' + ');
+
+            savedShortcuts.set(keys, shortcut);
+        }
+    }
+}
+
+function saveData() {
+    try {
+        appData.shortcuts = Array.from(savedShortcuts.values());
+
+        fs.writeFileSync(
+            dataPath,
+            JSON.stringify(appData, null, 4),
+            'utf8'
+        );
+    } catch (error) {
+        console.error('Could not save App Hop data:', error);
+    }
+}
 
 function setTaskbarButton(action, windowHandle) {
     const script = `
@@ -125,21 +209,127 @@ function controlAppWindow(action) {
 }
 
 let mainWindow;
+let tray = null;
+let isQuitting = false;
+let minimiseToTray = false;
+
+Menu.setApplicationMenu(null);
 
 function createWindow() {
-
+    
     mainWindow = new BrowserWindow({
-width: 1100,
-height: 700,
-title: 'App Hop',
-webPreferences: {
-    preload: require('path').join(__dirname, 'preload.js'),
-    nodeIntegration: false,
-    contextIsolation: true
-}
+        width: 1100,
+        height: 700,
+        title: 'App Hop',
+        icon: require('path').join(__dirname, 'assets', 'icon.ico'),
+        webPreferences: {
+            preload: require('path').join(__dirname, 'preload.js'),
+            nodeIntegration: false,
+            contextIsolation: true
+        }
+    });
+
+    mainWindow.loadFile('index.html');
+
+    mainWindow.on('close', (event) => {
+        if (!isQuitting) {
+            event.preventDefault();
+            mainWindow.hide();
+        }
+    });
+    mainWindow.on('minimize', (event) => {
+    if (minimiseToTray) {
+        event.preventDefault();
+        mainWindow.hide();
+    }
 });
-mainWindow.loadFile('index.html')
 }
+
+function restoreFromTray() {
+    minimiseToTray = false;
+
+    if (mainWindow) {
+        mainWindow.show();
+        mainWindow.focus();
+
+        mainWindow.webContents.send('restored-from-tray');
+    }
+}
+
+function createTray() {
+    const iconPath = require('path').join(__dirname, 'assets', 'icon.ico');
+
+    tray = new Tray(iconPath);
+
+    tray.setToolTip('App Hop')
+
+    const contextMenu = Menu.buildFromTemplate([
+        {
+            label: 'Open App Hop',
+            click: () => {
+                restoreFromTray();
+            }
+        },
+        {
+            type: 'separator'
+        },
+        {
+            label: 'Quit App Hop',
+            click: () => {
+                isQuitting = true;
+                app.quit();
+            }
+        }
+    ]);
+
+    tray.setContextMenu(contextMenu);
+
+    tray.on('double-click', () => {
+        restoreFromTray();
+    });
+}
+
+ipcMain.handle('get-start-with-windows', () => {
+    return app.getLoginItemSettings({
+        path: process.execPath,
+        args: [app.getAppPath(), '--start-minimized']
+    }).openAtLogin;
+});
+
+ipcMain.handle('set-start-with-windows', (event , enabled) => {
+    console.log('Startup handler called. Enabled:', enabled);
+
+    app.setLoginItemSettings({
+        openAtLogin: enabled,
+        path: process.execPath,
+        args: [app.getAppPath(), '--start-minimized']
+    });
+
+    const settings = app.getLoginItemSettings({
+        path: process.execPath,
+        args: [app.getAppPath(), '--start-minimized']
+    });
+
+    console.log('Windows startup settings:', settings);
+
+    return settings.openAtLogin;
+});
+
+ipcMain.handle('get-minimise-to-tray', () => {
+    return minimiseToTray;
+});
+
+ipcMain.handle('set-minimise-to-tray', (event, enabled) => {
+    minimiseToTray = enabled;
+
+    if (enabled && mainWindow) {
+        setTimeout(() => {
+            mainWindow.hide();
+        }, 100);
+    }
+
+    return minimiseToTray;
+});
 
 ipcMain.handle('select-app', async () => {
     const result = await dialog.showOpenDialog({
@@ -203,13 +393,116 @@ return new Promise((resolve, reject) => {
         );
     });
 });
+
+ipcMain.handle('get-shortcuts', () => {
+    return Array.from(savedShortcuts.values());
+});
+
+ipcMain.handle('delete-shortcut', (event, shortcutKeys) => {
+    const keys = shortcutKeys
+    .split(' + ')
+    .map(key => normalizeKeyName(key))
+    .sort()
+    .join(' + ');
+
+if (!savedShortcuts.has(keys)) {
+    return false;
+}
+
+savedShortcuts.delete(keys);
+saveData();
+
+return true;
+});
+
+ipcMain.handle('delete-all-shortcuts', () => {
+    savedShortcuts.clear();
+    saveData();
+
+    return true;
+});
+
+ipcMain.handle('get-theme', () => {
+    return appData.settings.theme;
+});
+
+ipcMain.handle('set-theme', (event, theme) => {
+    if (!['dark', 'light', 'system'].includes(theme)) {
+        return false;
+    }
+
+    appData.settings.theme = theme;
+    saveData();
+
+    return true;
+});
+
+ipcMain.handle('get-accent', () => {
+    return appData.settings.accent;
+});
+
+ipcMain.handle('set-accent', (event, accent) => {
+    if (!['black', 'blue', 'purple', 'green', 'red'].includes(accent)) {
+        return false;
+    }
+
+    appData.settings.accent = accent;
+    saveData();
+
+    return true;
+});
+
+ipcMain.handle('get-keyboard-analytics', () => {
+    return appData.settings.keyboardAnalytics;
+});
+
+ipcMain.handle('set-keyboard-analytics', (event, enabled) => {
+    if (typeof enabled !== 'boolean') {
+        return false;
+    }
+
+    appData.settings.keyboardAnalytics = enabled;
+    saveData();
+
+    return true;
+});
+
+ipcMain.handle('get-analytics', () => {
+    return appData.analytics;
+});
+
+ipcMain.handle('set-analytics', (event, analytics) => {
+    if (!analytics || typeof analytics !== 'object') {
+        return false;
+    }
+
+    appData.analytics = {
+        totalKeyPresses: Math.max(0, Number(analytics.totalKeyPresses) || 0),
+        keyCounts: analytics.keyCounts || {},
+        modifierCounts: {
+            Ctrl: Number(analytics.modifierCounts?.Ctrl) || 0,
+            Shift: Number(analytics.modifierCounts?.Shift) || 0,
+            Alt: Number(analytics.modifierCounts?.Alt) || 0,
+            Win: Number(analytics.modifierCounts?.Win) || 0
+        }
+    };
+
+    saveData();
+    return true;
+});
+
 ipcMain.handle('register-shortcut', (event, shortcut) => {
+    console.log('Received shortcut:', shortcut);
     try {
         const keys = shortcut.keys
         .split(' + ')
         .map(key => normalizeKeyName(key))
         .sort()
         .join(' + ');
+
+        console.log('Shortcut keys:', keys);
+        console.log('Already registered:', savedShortcuts.has(keys));
+        console.log('Existing shortcuts:', [...savedShortcuts.keys()]);
 
         if (savedShortcuts.has(keys)) {
             return false;
@@ -235,13 +528,18 @@ ipcMain.handle('set-shortcut-enabled', (event, shortcutKeys, enabled) => {
     if (!shortcut) return false;
 
     shortcut.enabled = enabled;
+    saveData();
+
     return true;
 })
 
 app.whenReady().then(() => {
+    loadData();
     createWindow();
+    createTray();
 
     uIOhook.on('keydown', event => {
+        
         try {
             const keyName = normalizeKeyName(getKeyName(event.keycode));
             
@@ -292,7 +590,4 @@ app.whenReady().then(() => {
 app.on('before-quit', () => {
     uIOhook.stop();
     globalShortcut.unregisterAll();
-});
-app.on('window-all-closed', () => {
-    app.quit();
 });

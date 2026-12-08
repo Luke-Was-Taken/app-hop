@@ -1,14 +1,45 @@
 const { contextBridge, ipcRenderer} = require('electron');
 
 contextBridge.exposeInMainWorld('appHop', {
+    getStartWithWindows: () => ipcRenderer.invoke('get-start-with-windows'),
+
+    setStartWithWindows: (enabled) =>
+        ipcRenderer.invoke('set-start-with-windows', enabled),
+    getMinimiseToTray: () => ipcRenderer.invoke('get-minimise-to-tray'),
+
+    setMinimiseToTray: (enabled) =>
+        ipcRenderer.invoke('set-minimise-to-tray', enabled),
     selectApp: () => ipcRenderer.invoke('select-app'),
     getRunningApps: () => ipcRenderer.invoke('get-running-apps'),
+    getShortcuts: () => ipcRenderer.invoke('get-shortcuts'),
+    getTheme: () => ipcRenderer.invoke('get-theme'),
+    setTheme: (theme) => ipcRenderer.invoke('set-theme', theme),
+    getAccent: () => ipcRenderer.invoke('get-accent'),
+    setAccent: (accent) => ipcRenderer.invoke('set-accent', accent),
+    getKeyboardAnalytics: () => ipcRenderer.invoke('get-keyboard-analytics'),
+    setKeyboardAnalytics: (enabled) =>
+        ipcRenderer.invoke('set-keyboard-analytics', enabled),
+    getAnalytics: () => ipcRenderer.invoke('get-analytics'),
+    setAnalytics: (analytics) => ipcRenderer.invoke('set-analytics', analytics),
     registerShortcut: (shortcut) => ipcRenderer.invoke('register-shortcut', shortcut),
     setShortcutEnabled: (keys, enabled) =>
         ipcRenderer.invoke('set-shortcut-enabled', keys, enabled),
-    onPhysicalKeyDown: (callback) => {
-        ipcRenderer.on('physical-keydown', (event, keyName) => callback(keyName));
+    
+    deleteShortcut: (keys) =>
+        ipcRenderer.invoke('delete-shortcut', keys),
+    
+    deleteAllShortcuts: () =>
+        ipcRenderer.invoke('delete-all-shortcuts'),
+    onRestoredFromTray: (callback) => {
+        ipcRenderer.on('restored-from-tray', () => callback());
     },
+
+    onPhysicalKeyDown: (callback) => {
+        ipcRenderer.on('physical-keydown', (event, keyName) => {
+            callback(keyName);
+        });
+    },
+    
     onPhysicalKeyUp: (callback) => {
         ipcRenderer.on('physical-keyup', (event, keyName) => callback(keyName));
     }

@@ -69,6 +69,100 @@ function renderActions() {
         actionList.appendChild(item);
     });
 }
+
+async function loadSavedShortcuts() {
+    try {
+        shortcuts = await window.appHop.getShortcuts();
+
+        const shortcutList = document.getElementById('shortcutList');
+
+        shortcutList.innerHTML ='';
+
+        shortcuts.forEach(shortcut => {
+            renderShortcut(shortcut);
+        });
+
+        renderSettingsShortcuts();
+        updateDashboard();
+
+    } catch (error) {
+    }
+}
+
+document.getElementById('deleteAllShortcutsBtn').addEventListener('click', async () => {
+    if (shortcuts.length === 0) {
+        alert('There are no shortcuts to delete.');
+        return;
+    }
+
+    const confirmed = confirm(
+        'Are you sure you want to delete ALL shortcuts? This cannot be undone.'
+    );
+
+    if (!confirmed) return;
+
+    const deleted = await window.appHop.deleteAllShortcuts();
+
+    if (deleted) {
+        shortcuts = [];
+
+        document.getElementById('shortcutList').innerHTML = '';
+        document.getElementById('settingsShortcutList').innerHTML = '';
+
+        updateDashboard();
+
+        alert('All shortcuts have been deleted.');
+    }
+});
+
+loadSavedShortcuts();
+
+function renderSettingsShortcuts() {
+    const settingsShortcutList = document.getElementById('settingsShortcutList');
+
+    settingsShortcutList.innerHTML = '';
+
+    shortcuts.forEach(shortcut => {
+        const shortcutItem = document.createElement('div');
+
+        const shortcutName = document.createElement('span');
+        shortcutName.textContent = `${shortcut.name} (${shortcut.displayKeys})`;
+
+        const deleteButton = document.createElement('button');
+        deleteButton.textContent = 'Delete';
+
+        deleteButton.addEventListener('click', async () => {
+            const confirmed = confirm(
+                `Are you sure you want to delete "${shortcut.name}"?`
+            );
+
+            if (!confirmed) return;
+
+            const deleted = await window.appHop.deleteShortcut(shortcut.keys);
+
+            if (deleted) {
+                shortcuts = shortcuts.filter(
+                    item => item.keys !== shortcut.keys
+                );
+
+                document.getElementById('shortcutList').innerHTML = '';
+
+                shortcuts.forEach(item => {
+                    renderShortcut(item);
+                });
+
+                renderSettingsShortcuts();
+                updateDashboard();
+            }
+        });
+
+        shortcutItem.appendChild(shortcutName);
+        shortcutItem.appendChild(deleteButton);
+
+        settingsShortcutList.appendChild(shortcutItem);
+    });
+}
+
 function showPage(pageid) {
     const pages = document.querySelectorAll('main section');
 
@@ -167,6 +261,40 @@ document.getElementById('addActionBtn').addEventListener('click', () => {
 
     renderActions();
 });
+function renderShortcut(shortcut) {
+    const shortcutList = document.getElementById('shortcutList');
+
+    const shortcutItem = document.createElement('div');
+
+    const button = document.createElement('button');
+    button.textContent = `${shortcut.name} (${shortcut.displayKeys})`;
+
+    const toggleButton = document.createElement('button');
+    toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+
+    toggleButton.addEventListener('click', async () => {
+        const previousState = shortcut.enabled;
+        shortcut.enabled = !shortcut.enabled;
+
+        toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+        updateDashboard();
+
+        const updated = await window.appHop.setShortcutEnabled(
+            shortcut.keys,
+            shortcut.enabled
+        );
+
+        if (!updated) {
+            shortcut.enabled = previousState;
+            toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
+            updateDashboard();
+        }
+    });
+
+    shortcutItem.appendChild(button);
+    shortcutItem.appendChild(toggleButton);
+    shortcutList.appendChild(shortcutItem);
+}
 
 document.getElementById('addShortcutBtn').addEventListener('click', async () => {
     const name = document.getElementById('shortcutName').value.trim();
@@ -202,42 +330,9 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
     shortcuts.push(shortcut);
     updateDashboard();
 
-    const shortcutList = document.getElementById('shortcutList');
+    renderShortcut(shortcut);
+    renderSettingsShortcuts();
 
-    const shortcutItem = document.createElement('div');
-
-    const button = document.createElement('button');
-    button.textContent = `${shortcut.name} (${shortcut.displayKeys})`;
-
-    button.addEventListener('click', () => {
-        alert('Launching will be connected soon!');
-    });
-
-    const toggleButton = document.createElement('button');
-    toggleButton.textContent = 'On';
-
-    toggleButton.addEventListener('click', async () => {
-        const previousState = shortcut.enabled;
-        shortcut.enabled = !shortcut.enabled;
-
-        toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
-        updateDashboard();
-
-        const updated = await window.appHop.setShortcutEnabled(
-        shortcut.keys,
-        shortcut.enabled
-    );
-
-    if (!update) {
-        shortcut.enabled = previousState;
-        toggleButton.textContent = shortcut.enabled ? 'On' : 'Off';
-        updateDashboard();
-    }
-    });
-
-    shortcutItem.appendChild(button);
-    shortcutItem.appendChild(toggleButton);
-    shortcutList.appendChild(shortcutItem);
     recordedKeys = null;
     document.getElementById('shortcutKeys').textContent = 'No keyboard shortcut assigned';
     actions = [];
@@ -443,6 +538,8 @@ function updatePhysicalKey(keyName, isPressed) {
     });
 }
 let totalKeyPresses = 0;
+let keyboardAnalyticsEnabled = true;
+let analyticsLoaded = false;
 
 const keyCounts = {};
 
@@ -472,6 +569,67 @@ function updateKeyboardAnalytics() {
     : 'None';
 }
 
+async function loadAnalytics() {
+    try {
+        const savedAnalytics = await window.appHop.getAnalytics();
+
+        totalKeyPresses = savedAnalytics.totalKeyPresses || 0;
+
+        Object.assign(keyCounts, savedAnalytics.keyCounts || {});
+        Object.assign(
+            modifierCounts,
+            savedAnalytics.modifierCounts || {}
+        );
+
+        analyticsLoaded = true;
+
+        updateKeyboardAnalytics();
+        updateDashboard();
+    } catch (error) {
+        console.error('Could not load analytics:', error);
+    }
+}
+
+async function saveAnalytics() {
+    await window.appHop.setAnalytics({
+        totalKeyPresses,
+        keyCounts,
+        modifierCounts
+    });
+}
+
+loadAnalytics();
+
+const resetAnalyticsBtn = document.getElementById('resetAnalyticsBtn');
+
+resetAnalyticsBtn.addEventListener('click', async () => {
+    const confirmed = confirm(
+        'Are you sure you want to reset all keyboard analytics? This cannot be undone.'
+    );
+
+    if (!confirmed) return;
+
+    totalKeyPresses = 0;
+
+    Object.keys(keyCounts).forEach(key => {
+        delete keyCounts[key];
+    });
+
+    modifierCounts.Ctrl = 0;
+    modifierCounts.Shift = 0;
+    modifierCounts.Alt = 0;
+    modifierCounts.Win = 0;
+
+    heldAnalyticsKeys.clear();
+
+    updateKeyboardAnalytics();
+    updateDashboard();
+
+    await saveAnalytics();
+
+    alert('Keyboard analytics have been reset!');
+});
+
 function updateDashboard() {
     document.getElementById('totalShortcuts').textContent =
     shortcuts.length;
@@ -494,7 +652,7 @@ function updateDashboard() {
 
 window.appHop.onPhysicalKeyDown(keyName => {
 
-    if (!heldAnalyticsKeys.has(keyName)) {
+    if (analyticsLoaded && keyboardAnalyticsEnabled && !heldAnalyticsKeys.has(keyName)) {
 
         heldAnalyticsKeys.add(keyName);
         totalKeyPresses++;
@@ -507,6 +665,7 @@ window.appHop.onPhysicalKeyDown(keyName => {
 
         updateKeyboardAnalytics();
         updateDashboard();
+        saveAnalytics();
     }
 
     updatePhysicalKey(keyName, true);
@@ -514,9 +673,150 @@ window.appHop.onPhysicalKeyDown(keyName => {
 
 window.appHop.onPhysicalKeyUp(keyName => {
 
-    updateDashboard();
-
     heldAnalyticsKeys.delete(keyName);
 
     updatePhysicalKey(keyName, false);
+});
+
+const settingsTabs = document.querySelectorAll('.settingsTab');
+const settingsPanels = document.querySelectorAll('.settingsPanel');
+
+settingsTabs.forEach(tab => {
+    tab.addEventListener('click', () => {
+
+        settingsTabs.forEach(button => {
+            button.classList.remove('active');
+        });
+
+        settingsPanels.forEach(panel => {
+            panel.hidden = true;
+        });
+
+        tab.classList.add('active');
+
+        const selectedPanel = document.getElementById(
+            tab.dataset.tab
+        );
+
+        selectedPanel.hidden = false;
+    });
+});
+
+const themeSelect = document.getElementById('themeSelect');
+
+function applyTheme(theme) {
+    if (theme === 'system') {
+        const prefersDark = window.matchMedia(
+            '(prefers-color-scheme: dark)'
+        ).matches;
+
+        document.body.dataset.theme = prefersDark ? 'dark' : 'light';
+    } else {
+        document.body.dataset.theme = theme;
+    }
+}
+
+async function loadTheme() {
+    const savedTheme = await window.appHop.getTheme();
+
+    themeSelect.value = savedTheme;
+    applyTheme(savedTheme);
+}
+
+loadTheme();
+
+themeSelect.addEventListener('change', async () => {
+    const selectedTheme = themeSelect.value;
+
+    applyTheme(selectedTheme);
+
+    await window.appHop.setTheme(selectedTheme);
+});
+
+const accentSelect = document.getElementById('accentSelect');
+
+async function loadAccent() {
+    const savedAccent = await window.appHop.getAccent();
+
+    accentSelect.value = savedAccent;
+    document.body.dataset.accent = savedAccent;
+}
+
+loadAccent();
+
+accentSelect.addEventListener('change', async () => {
+    const selectedAccent = accentSelect.value;
+
+    document.body.dataset.accent = selectedAccent;
+
+    await window.appHop.setAccent(selectedAccent);
+});
+
+const startWithWindows = document.getElementById('startWithWindows');
+
+window.appHop.getStartWithWindows().then(enabled => {
+    startWithWindows.checked = enabled;
+});
+
+startWithWindows.addEventListener('change', async () => {
+    const enabled = await window.appHop.setStartWithWindows(
+        startWithWindows.checked
+    );
+
+    startWithWindows.checked = enabled;
+});
+
+const minimiseToTray = document.getElementById('minimiseToTray');
+
+window.appHop.getMinimiseToTray().then(enabled => {
+    minimiseToTray.checked = enabled;
+});
+
+window.appHop.onRestoredFromTray(() => {
+    showPage('dashboard');
+
+    minimiseToTray.checked = false;
+});
+
+minimiseToTray.addEventListener('change', async () => {
+
+    const enabled = await window.appHop.setMinimiseToTray(
+        minimiseToTray.checked
+    );
+
+    minimiseToTray.checked = enabled;
+});
+
+const showKeyboardAnalytics = document.getElementById('showKeyboardAnalytics');
+
+async function loadKeyboardAnalytics() {
+    const savedSetting = await window.appHop.getKeyboardAnalytics();
+
+    showKeyboardAnalytics.checked = savedSetting;
+    keyboardAnalyticsEnabled = savedSetting;
+
+    const analyticsPanel = document.getElementById('keyboardAnalytics');
+
+    analyticsPanel.hidden = !savedSetting;
+    analyticsPanel.style.display = savedSetting ? '' : 'none';
+}
+
+loadKeyboardAnalytics();
+
+showKeyboardAnalytics.addEventListener('change', async () => {
+    const enabled = showKeyboardANalytics.checked;
+
+    const saved = await window.appHop.setKeyboardAnalytics(enabled);
+
+    if (!saved) {
+        showKeyboardAnalytics.checked = !enabled;
+        return;
+    }
+
+    keyboardAnalyticsEnabled = enabled;
+
+    const analyticsPanel = document.getElementById('keyboardAnalytics');
+
+    analyticsPanel.hidden = !enabled;
+    analyticsPanel.style.display = enabled ? '' : 'none';
 });

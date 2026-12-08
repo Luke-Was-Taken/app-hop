@@ -1,6 +1,16 @@
+:root {
+    --background: #1e1e1e;
+    --sidebar: #151515;
+    --card: #ffffff;
+    --text: #ffffff;
+    --border: #333333;
+    --accent: #000000;
+    --panel: #252525;
+}
+
 body {
-    background-color: #1e1e1e;
-    color: white;
+    background-color: var(--background);
+    color: var(--text);
     font-family: Arial, sans-serif;
     margin: 0;
     display: flex;
@@ -9,7 +19,7 @@ body {
 .sidebar {
     width: 200px;
     height: 100vh;
-    background-color: #151515;
+    background-color: var(--sidebar);
     PADDING: 20px;
     box-sizing: border-box;
 }
@@ -24,7 +34,10 @@ body {
 }
 
 main {
+    flex: 1;
+    min-width: 0;
     padding: 20 px;
+    box-sizing: border-box;
 }
 
 #keyboardDisplay {
@@ -43,8 +56,8 @@ main {
 .keyboard-key {
     width: 48px;
     height: 48px;
-    background-color: #1e1e1e;
-    color: white;
+    background-color: var(--background);
+    color: var(--text);
     border: 1px solid white;
     border-radius: 5px;
     font-size: 14px;
@@ -75,19 +88,112 @@ main {
 }
 
 .dashboardCard {
-    background-color: #1e1e1e;
+    color: #1e1e1e;
+    background-color: var(--card);
     padding: 20px;
     border-radius: 12px;
-    border: 1px solid #333;
+    border: 1px solid var(--border);
 }
 
 .dashboardCard h3 {
     margin-top: 0;
-    color: #aaa;
+    color: #555555;
 }
 
 .dashboardCard p {
     font-size: 28px;
     font-weight: bold;
     margin-bottom: 0;
+}
+
+.settingsLayout {
+    display: flex;
+    gap: 25px;
+    margin-top: 25px;
+}
+
+.settingsSidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 190px;
+    flex-shrink: 0;
+}
+
+.settingsTab {
+    padding: 13px;
+    text-align: left;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    background: transparent;
+    color: var(--text);
+}
+
+.settingsTab.active {
+    background: var(--accent);
+    color: white;
+}
+
+.settingsContent {
+    flex: 1;
+    min-width: 0;
+    padding: 25px;
+    border-radius: 12px;
+    background: var(--panel);
+    color: var(--text);
+    min-height: 350px;
+    box-sizing: border-box;
+}
+
+.settingsPanel h2 {
+    margin-top: 0;
+}
+
+.settingsPanel h3 {
+    margin-top: 25px;
+}
+
+.settingsPanel select {
+    display: block;
+    padding: 10px;
+    margin-top: 10px;
+    min-width: 180px;
+}
+
+.settingsPanel label {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+body[data-theme="light"] {
+    --background: #f2f2f2;
+    --sidebar: #ffffff;
+    --card: #ffffff;
+    --text: #1e1e1e;
+    --border: #dddddd;
+    --accent: #000000;
+    --panel: #ffffff;
+}
+
+body[data-accent="black"] {
+    --accent: #000000;
+}
+
+body[data-accent="blue"] {
+    --accent: #2563eb;
+}
+
+body[data-accent="purple"] {
+    --accent: #9333ea;
+}
+
+body[data-accent="green"] {
+    --accent: #16a34a;
+}
+
+body[data-accent="red"] {
+    --accent: #dc2626;
 }

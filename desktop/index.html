@@ -102,8 +102,159 @@
 
     <section id ="settings" hidden>
         <h1>Settings</h1>
-        <p>Settings for App Hop(Coming Soon.)</p>
+        <p>Customise your App Hop experience.</p>
+
+        <div class="settingsLayout">
+
+            <div class="settingsSidebar">
+                <button class="settingsTab active" data-tab="appearance">
+                    Appearance
+                </button>
+
+                <button class="settingsTab" data-tab="general">
+                    General
+                </button>
+
+                <button class="settingsTab" data-tab="keyboardSettings">
+                    Keyboard
+                </button>
+
+                <button class="settingsTab" data-tab="shortcutSettings">
+                    Shortcuts
+                </button>
+
+                <button class="settingsTab" data-tab="help">
+                    Help & Support
+                </button>
+
+                <button class="settingsTab" data-tab="about">
+                    About App Hop
+                </button>
+
+                <button class="settingsTab" data-tab="privacy">
+                    Privacy
+                </button>
+            </div>
+
+            <div class="settingsContent">
+
+                <div class="settingsPanel" id="appearance">
+                    <h2>Appearance</h2>
+                    <p>Customise how App Hop looks.</p>
+
+                    <h3>Theme</h3>
+                    <select id="themeSelect">
+                        <option value="dark">Dark</option>
+                        <option value="light">Light</option>
+                        <option value="system">System Default</option>
+                    </select>
+
+                    <h3>Accent Colour</h3>
+                    <select id="accentSelect">
+                        <option value="black">Default (Black)</option>
+                        <option value="blue">Blue</option>
+                        <option value="purple">Purple</option>
+                        <option value="green">Green</option>
+                        <option value="red">Red</option>
+                    </select>
+                </div>
+
+                <div class="settingsPanel" id="general" hidden>
+                    <h2>General</h2>
+                    <p>Manage general App Hop behaviour.</p>
+
+                    <label>
+                        <input type="checkbox" id="startWithWindows">
+                        Start App Hop with Windows
+                    </label>
+
+                    <br><br>
+
+                    <label>
+                        <input type="checkbox" id="minimiseToTray">
+                        Minimise to system tray
+                    </label>
+                </div>
+
+                <div class="settingsPanel" id="keyboardSettings" hidden>
+                    <h2>Keyboard</h2>
+                    <p>Customise keyboard behaviour</p>
+
+                    <label>
+                        <input type="checkbox" id="showKeyboardAnalytics" checked>
+                        Enable keyboard analytics
+                    </label>
+
+                    <br><br>
+
+                    <h3>Keyboard Analytics</h3>
+                    <p>Reset your lifetime keyboard statistics.</p>
+
+                    <button id="resetAnalyticsBtn">Reset Analytics</button>
+                </div>
+
+                <div class="settingsPanel" id="shortcutSettings" hidden>
+                    <h2>Shortcuts</h2>
+                    <p>Manage your saved shortcuts.</p>
+
+                    <h3>Your Shortcuts</h3>
+                    <div id="settingsShortcutList"></div>
+
+                    <br>
+
+                    <h3>Delete All Shortcuts</h3>
+                    <p>Remove every shortcut you've created in App Hop.</p>
+
+                    <button id="deleteAllShortcutsBtn">Delete All Shortcuts</button>
+                </div>
+
+                    <div class="settingsPanel" id="help" hidden>
+
+                    <h2>Help & Support</h2>
+                    <p>Need help using App Hop?</p>
+
+                    <h3>Getting Started</h3>
+                    <p>Create shortcuts by selecting an application,
+                        recording a key combination and adding actions.</p>
+
+                        <h3>Keyboard Shortcuts</h3>
+                        <p>Visit the Shortcuts page to manage your shortcuts.</p>
+
+                        <h3>Contact</h3>
+                        <p>Email: Support@kook.love</p>
+                </div>
+
+                <div class="settingsPanel" id="about" hidden>
+                    <h2>About App Hop</h2>
+                    <p>Your Keyboard, Your Shortcuts, Your Control.</p>
+                    
+                    <h3>Why I Made App Hop</h3>
+                    <p>I made App Hop when I wanted a way to quickly switch apps and control them using my keyboard. I wanted to make something that lets people create their own shortucts and customise actions the way they want.</p>
+
+                    <h3>Made With</h3>
+                    <p>App Hop was built using Electron, Javascript, Html, Css. It was built in VS Code.</p>
+
+                    <h3>Developer</h3>
+                    <p>Created by Luke Budzynski.</p>
+                    <p>Email: Business@kook.love</p>
+                </div>
+
+                <div class="settingsPanel" id="privacy" hidden>
+                    <h2>Privacy</h2>
+                    <p>Your privacy matters, learn how App Hop handles your data and information.</p>
+                    
+                    <h3>Your Data</h3>
+                    <p>Your saved shortcuts and settings are stored on your device.</p>
+
+                    <h3>Keyboard Analytics</h3>
+                    <p>App Hop records data and shows it in statistics on the keyboard page. You can disable keyboard analytics in Settings > Keyboard.
+                    </p>
+                </div>
+
+            </div>
+        </div>
     </section>
+
     <script src="renderer.js"></script>
     </main>
 </body>
