@@ -7,6 +7,10 @@ const { windowManager } = require('node-window-manager');
 const koffi = require('koffi');
 const user32 = koffi.load('user32.dll');
 const postMessage = user32.func('bool __stdcall PostMessageW(uintptr_t hWnd, uint32_t Msg, uintptr_t wParam, intptr_t lParam)');
+const showWindow = user32.func('bool __stdcall ShowWindow(intptr_t hWnd, int nCmdShow)');
+const getWindowLongPtr = user32.func('intptr_t __stdcall GetWindowLongPtrW(intptr_t hwn, int nIndex)');
+const setWindowLongPtr = user32.func('intptr_t __stdcall SetWindowLongPtrW(intptr_t hwnd, int nIndex, intptr_t dwNewLong)');
+const setWindowPos = user32.func('bool __stdcall SetWindowPos(intptr_t hWnd, intptr_t hWndInsertAfter, int X, int Y, int cx, int cy, uint32_t uFlags)');
 
 function getKeyName(keycode) {
     if (keycode === 3653) return 'Pause';
@@ -117,51 +121,36 @@ function saveData() {
 }
 
 function setTaskbarButton(action, windowHandle) {
-    const script = `
-    Add-Type @'
-    using System;
-    using System.Runtime.InteropServices;
-    
-    [ComImport]
-    [Guid("56FDF344-FD6D-11d0-958A-006097C9A090")]
-    class TaskbarList {}
-    
-    [ComImport]
-    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-    [Guid("56FDF342-FD6D-11d0-958A-006097C9A090")]
-    interface ITaskbarList {
-    void HrInit();
-    void AddTab(IntPtr hwnd);
-    void DeleteTab(IntPtr hwnd);
-    void ActivateTab(IntPtr hwnd);
-    void SetActiveAlt(IntPtr hwnd);
-    }
-    
-    public class TaskbarControl {
-    public static void SetButton(IntPtr hwnd, bool show) {
-    ITaskbarList taskbar = (ITaskbarList)new TaskbarList();
-    taskbar.HrInit();
-    
-    if (show) {
-    taskbar.AddTab(hwnd);
-   } else {
-        taskbar.DeleteTab(hwnd);
-    }
-    }
-}
-'@
+    const GWL_EXSTYLE = -20;
+    const WS_EX_TOOLWINDOW = 0x00000080;
+    const WS_EX_APPWINDOW = 0x00040000;
 
-[TaskbarControl]::SetButton([IntPtr]${windowHandle}, ${action === 'show' ? '$true' : '$false'})
-`;
+    const SWP_NOSIZE = 0x0001;
+    const SWP_NOMOVE = 0x0002;
+    const SWP_NOZORDER = 0x0004;
+    const SWP_FRAMECHANGED = 0x0020;
 
-execFile(
-    'powershell.exe',
-    ['-NoProfile', '-Command', script],
-    { windowsHide: true },
-    error => {
-        if (error) console.error('Taskbar control failed', error);
+    let style = getWindowLongPtr(windowHandle, GWL_EXSTYLE);
+
+    if (action === 'hide') {
+        style = (style | WS_EX_TOOLWINDOW) & ~WS_EX_APPWINDOW;
+    } else if (action === 'show') {
+        style = (style & ~WS_EX_TOOLWINDOW) | WS_EX_APPWINDOW;
+    } else {
+        return;
     }
-);
+
+    setWindowLongPtr(windowHandle, GWL_EXSTYLE, style);
+
+    setWindowPos(
+        windowHandle,
+        0,
+        0,
+        0,
+        0,
+        0,
+        SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_FRAMECHANGED
+    );
 }
 
 function controlAppWindow(action) {
