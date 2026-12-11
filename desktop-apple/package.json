@@ -1,0 +1,32 @@
+{
+    "name": "1.0.0",
+    "description": "App Hop for macOS",
+    "main": "main.js",
+    "scripts": {
+        "start": "electron .",
+        "build": "electron-builder --mac"
+    },
+    "build": {
+        "appId": "com.apphop.desktop",
+        "productName": "App Hop",
+        "directories": {
+            "output": "dist"
+        },
+        "files": [
+            "**/*",
+            "!dist/**/*"
+        ],
+        "mac": {
+            "target": "dmg",
+            "category": "public.app-category.utilities"
+        }
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "type": "commonjs",
+    "devDependencies": {
+        "electron": "^45.5.0",
+        "electron-builder": "^26.18.0"
+    }
+}
