@@ -1,10 +1,11 @@
 {
-    "name": "1.0.0",
+    "name": "app-hop",
+    "version": "1.0.0",
     "description": "App Hop for macOS",
     "main": "main.js",
     "scripts": {
         "start": "electron .",
-        "build": "electron-builder --mac"
+        "build": "electron-builder --mac --dir"
     },
     "build": {
         "appId": "com.apphop.desktop",
@@ -18,7 +19,11 @@
         ],
         "mac": {
             "target": "dmg",
-            "category": "public.app-category.utilities"
+            "category": "public.app-category.utilities",
+            "identity": "-",
+            "hardenedRuntime": true,
+            "entitlements": "build/entitlements.mac.plist",
+            "entitlementsInherit": "build/entitlements.mac.plist"
         }
     },
     "keywords": [],
@@ -28,5 +33,13 @@
     "devDependencies": {
         "electron": "^45.5.0",
         "electron-builder": "^26.18.0"
+    },
+    "dependencies": {
+        "domkeys": "^0.1.4",
+        "uiohook-napi": "^1.5.5"
+    },
+    "allowScripts": {
+        "uiohook-napi@1.5.5": true,
+        "domkeys@0.1.4": true
     }
 }

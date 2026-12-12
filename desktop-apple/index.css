@@ -50,7 +50,7 @@ main {
 
 .keyboard-row {
     display: flex;
-    gap: 6px;
+    gap: 7px;
 }
 
 .keyboard-key {
@@ -68,16 +68,16 @@ main {
 .keyboard-key.pressed {
     background-color: white;
     color: black;
-    border-color: black;
-    transform: scale(0.92);
+    border-color: white;
+    transform: scale(1.05);
 }
 
 .keyboard-key.wide {
-    width: 75px;
+    width: 85px;
 }
 
 .keyboard-key.space {
-    width: 300px;
+    width: 290px;
 }
 
 .dashboardCards {
@@ -225,14 +225,15 @@ body[data-accent="red"] {
 .keyboard-row {
     display: flex;
     justify-content: center;
-    gap: 5px;
+    gap: 7px;
 }
 
 .keyboard-key {
-    width: 43px;
+    width: 58px;
+    height: 58px;
     flex-shrink: 0;
-    background: linear-gradient(#333333, #222222);
     color: #f5f5f5;
+    background: linear-gradient(#333333, #222222);
     border: 1px solid #080808;
     border-radius: 6px;
     box-shadow: 0 2px 0 #080808;
@@ -240,11 +241,11 @@ body[data-accent="red"] {
     cursor: pointer;
 }
 
-.keyboard-keys.pressed {
-    background: #a8c7fa;
-    color: #111111;
-    border-color: #8aaee8;
-    transform: translateY(2px);
+.keyboard-key.pressed {
+    background: #ffffff;
+    color: #000000;
+    border-color: #ffffff;
+    transform: scale(1.05);
     box-shadow: none;
 }
 
@@ -259,36 +260,307 @@ body[data-accent="red"] {
 }
 
 .keyboard-key.function-key {
-    width: 43px;
-    height: 34px;
-    font-size: 10px;
+    width: 58px;
+    height: 42px;
+    font-size: 12px;
 }
 
 .keyboard-key.wide {
-    width: 68px;
+    width: 85px;
 }
 
 .keyboard-key.shift-key {
-    width: 95px;
+    width: 125px;
 }
 
 .keyboard-key.modifier-key {
-    width: 65px;
+    width: 85px;
     font-size: 10px;
 }
 
 .keyboard-key.space {
-    width: 210px;
+    width: 290px;
 }
 
 .keyboard-key.touch-id {
-    width: 48px;
+    width: 58px;
     background: linear-gradient(#444, #292929);
     border-radius: 9px;
     font-size: 9px;
-    border: 2px solid #777;
+    border: 1px solid #080808;
 }
 
 .macook-trackpad {
     position: relative;
+}
+
+.keyboard-row-0 {
+    padding: 0 0 0 0;
+}
+
+.keyboard-row-1 {
+    padding-left: 0;
+}
+
+.keyboard-row-2 {
+    padding-left: 20px;
+}
+
+.keyboard-row-3 {
+    padding-left: 35px;
+}
+
+.keyboard-row-4 {
+    padding-left: 0;
+}
+
+.keyboard-row-5 {
+    padding-left: 0;
+}
+
+.keyboard-key.escape-key {
+    width: 65px;
+}
+
+.keyboard-key.wide {
+    width: 75px;
+}
+
+.keyboard-key.shift-key {
+    width: 110px;
+}
+
+.keyboard-key.arrow-key {
+    width: 48px;
+}
+
+.keyboard-key {
+    width: 58px;
+    height: 58px;
+}
+
+.keyboard-key.escape-key {
+    width: 70px;
+}
+
+.keyboard-key.wide {
+    width: 75px;
+}
+
+.keyboard-key.shift-key {
+    width: 110px;
+}
+
+.keyboard-key.modifier-key {
+    width: 58px;
+}
+
+.keyboard-key[data-keys="Caps Lock"] {
+    width: 75px;
+}
+
+.keyboard-key[data-keys="Delete"] {
+    width: 70px;
+}
+
+.keyboard-key[data-keys="Return"] {
+    width: 75px;
+}
+
+.keyboard-key.arrow-key {
+    width: 48px;
+}
+
+.keyboard-row-6 {
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 28px);
+    gap: 3px;
+    justify-content: end;
+    padding-right: 5px;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(1) {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.keyboard-row-6 .keyboard-key {
+    width: 48px;
+    height: 28px;
+}
+
+.keyboard-row-5 {
+    position: relative;
+    padding-right: 155px;
+}
+
+.keyboard-row-6 {
+    position: absolute;
+    right: 0;
+    display: grid;
+    grid-template-columns: repeat(3, 48px);
+    grid-template-rows: repeat(2, 28px);
+    gap: 3px;
+}
+
+.keyboard-row-6 .keyboard-key {
+    width: 48px;
+    height: 28px;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(1) {
+    grid-column: 1;
+    grid-row: 2;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.keyboard-row-6 .keyboard-key:nth-child(4) {
+    grid-column: 3;
+    grid-row: 2;
+}
+
+.keyboard-row-0 .keyboard-key:nth-child(5),
+.keyboard-row-0 .keyboard-key:nth-child(8),
+.keyboard-row-0 .keyboard-key:nth-child(11) {
+    margin-left: 9px;
+}
+
+.keyboard-row-4 .keyboard-key:first-child {
+    width: 125px;
+}
+
+.keyboard-row-4 .keyboard-key:last-child {
+    width: 155px;
+}
+
+.keyboard-row-5 .keyboard-key[data-keys="Fn"] {
+    width: 75px;
+}
+
+.keyboard-row-5 .keyboard-key[data-key="Control"] {
+    width: 75px;
+}
+
+.keyboard-row-5 .keyboard-key[data-key="Option"] {
+    width: 65px;
+}
+
+.keyboard-row-5 .keboard-key[data-key="Command"] {
+    width: 85px;
+}
+
+.keyboard-row {
+    justify-content: flex-start !important;
+}
+
+.keyboard-row-0,
+.keyboard-row-1,
+.keyboard-row-2,
+.keyboard-row-3,
+.keyboard-row-4,
+.keyboard-row-5 {
+    padding-left: 0 !important;
+}
+
+.keyboard-row-1 .keyboard[data-keys="`"],
+.keyboard-row-2 .keyboard[data-keys="Tabs"],
+.keyboard-row-3 .keyboard[data-keys="Caps Lock"],
+.keyboard-row-4 .keyboard[data-key="Fn"] {
+width: 75px !important;
+}
+
+.keyboard-row-5 {
+    position: relative;
+    padding-right: 155px !important;
+}
+
+.keyboard-row-6 {
+    position: absolute;
+    right: 0px;
+}
+
+.keyboard-row-5 .keyboard-key[data-keys="Command"] {
+    width: 75px !important;
+}
+
+.keyboard-row-5 > .keyboard-key:nth-child(4),
+.keyboard-row-5 > .keyboard-key:nth-child(6) {
+    width: 75px !important;
+    flex-shrink: 0;
+}
+
+.keyboard-row-5 .keyboard-key[data-key="Option"]:last-of-type {
+    width: 95px !important;
+}
+
+.keyboard-row-0 > .keyboard-key:last-child,
+.keyboard-row-1 > .keyboard-key:last-child,
+.keyboard-row-2 > .keyboard-key:last-child,
+.keyboard-row-3 > .keyboard-key:last-child,
+.keyboard-row-4 > .keyboard-key:last-child {
+    margin-left: auto;
+    width: 85px !important;
+}
+
+.keyboard-row-4 > .keyboard-key:last-child {
+    width: 155px !important;
+}
+
+.keyboard-row-5 > .keyboard-key:nth-child(4),
+.keyboard-row-5 > .keyboard-key:nth-child(6) {
+    width: 95px !important;
+}
+
+.keyboard-row-1 > .keyboard-key:last-child {
+    width: 130px !important;
+}
+
+.keyboard-row-2 > .keyboard-key:last-child {
+    width: 115px !important;
+}
+
+.keyboard-row-3 > .keyboard-key:last-child {
+    width: 180px !important;
+}
+
+.keyboard-row-4 > .keyboard-key:last-child {
+    width: 195px !important;
+}
+
+.keyboard-row-0 .keyboard-key.touch-id {
+    width: 90px !important;
+    flex-shrink: 0;
+}
+
+.keyboard-row-0 .keyboard-key.touch-id.pressed {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #ffffff !important;
+    transform: scale(1.05);
+    box-shadow: none;
 }

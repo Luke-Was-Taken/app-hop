@@ -400,8 +400,22 @@ document.addEventListener('keydown', (event) => {
 
     event.preventDefault();
 
-    if (['Control', 'Alt', 'Shift', 'Meta'].includes(event.key)) {
-        return;
+    const modifierMap = {
+        ControlLeft: 'Ctrl',
+        ControlRight: 'Ctrl',
+        ShiftLeft: 'Shift',
+        ShiftRight: 'Shift',
+        AltLeft: 'Alt',
+        AltRight: 'Alt',
+        MetaLeft: 'Win',
+        MetaRight: 'Win',
+    };
+
+    const modifier = modifierMap[keyName];
+
+    if (modifier) {
+        modifierCounts[modifier]++;
+        console.log('MODIFIER COUNT:', modifier, modifierCounts[modifier]);
     }
 
     const keys = [];
@@ -457,12 +471,13 @@ document.addEventListener('keyup', (event) => {
 });
 
 const keyboardRows = [
-  ['Esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F9', 'F10', 'F11', 'F12', 'Touch Id'],
+  ['Esc', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Touch ID'],
   ['`', '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '-', '=', 'Delete'],
   ['Tab', 'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', '[', ']', '\\'],
   ['Caps Lock', 'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', ';', "'", 'Return'],
-  ['Shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 'N', ',', '.', '/', 'Shift'],
-  ['Fn', 'Control', 'Option', 'Command', 'Space', 'Option', '←', '↓', '↑', '→']
+  ['Shift', 'Z', 'X', 'C', 'V', 'B', 'N', 'M', ',', '.', '/', 'Shift'],
+  ['Fn', 'Control', 'Option', 'Command', 'Space', 'Command', 'Option'],
+  ['←', '↓', '↑', '→']
 ];
 
 function renderKeyboard() {
@@ -471,6 +486,7 @@ function renderKeyboard() {
     keyboardRows.forEach((row, rowIndex) => {
         const rowElement = document.createElement('div');
         rowElement.classList.add('keyboard-row');
+        rowElement.classList.add(`keyboard-row-${rowIndex}`);
 
         row.forEach(key => {
             const button = document.createElement('button');
@@ -491,6 +507,7 @@ function renderKeyboard() {
 
             button.classList.add('keyboard-key');
             button.dataset.key = key;
+            button.textContent = key;
 
             if (rowIndex === 0) {
                 button.classList.add('function-key');
@@ -506,6 +523,14 @@ function renderKeyboard() {
 
             if (key === 'Shift') {
                 button.classList.add('shift-key');
+            }
+
+            if (key === 'Esc') {
+                button.classList.add('escape-key');
+            }
+
+            if (['←', '↓', '↑', '→'].includes(key)) {
+                button.classList.add('arrow-key');
             }
 
             if (['Fn', 'Control', 'Option', 'Command'].includes(key)) {
@@ -527,7 +552,14 @@ function renderKeyboard() {
             rowElement.appendChild(button);
         });
 
-        keyboardDisplay.appendChild(rowElement);
+        if (rowIndex === 6) {
+            rowElement.classList.add('arrow-cluster');
+
+            const bottomRow = keyboardDisplay.querySelector('.keyboard-row-5');
+            bottomRow.appendChild(rowElement);
+        } else {
+            keyboardDisplay.appendChild(rowElement);
+        }
     });
 }
 
@@ -535,46 +567,76 @@ renderKeyboard();
 
 function updatePhysicalKey(keyName, isPressed) {
     const aliases = {
-        'Escape': 'Esc',
-        'Return': 'Return',
-        'Enter': 'Return',
-        'Backspace': 'Delete',
-        'CapsLock': 'Caps Lock',
-        'ArrowLeft': '←',
-        'ArrowDown': '↓',
-        'ArrowUp': '↑',
-        'ArrowRight': '→',
-        'Space': 'Space',
-        'Control': 'Control',
-        'ControlRight': 'Control',
-        'CtrlRight': 'Control',
-        'AltRight': 'Option',
-        'ShiftRight': 'Shift',
-        'Meta': 'Command',
-        'MetaRight': 'Command',
-        'Backquote': '`',
-        'Minus': '-',
-        'Equal': '=',
-        'BracketLeft': '[',
-        'BracketRight': ']',
-        'Backslash': '\\',
-        'Comma': ',',
-        'Period': '.',
-        'Quote': "'",
-        'Semicolon': ';',
-        'Slash': '/',
-        'CapsLock': 'Caps',
-        'Tab': 'Tab'
+        Escape: 'Esc',
+        Backspace: 'Delete',
+        CapsLock: 'Caps Lock',
+        Enter: 'Return',
+        Space: 'Space',
+        Tab: 'Tab',
+
+        ShiftLeft: 'Shift',
+        ShiftRight: 'Shift',
+        ControlLeft: 'Control',
+        ControlRight: 'Control',
+        AltLeft: 'Option',
+        AltRight: 'Option',
+        MetaLeft: 'Command',
+        MetaRight: 'Command',
+        Fn: 'Fn',
+
+        ArrowLeft: '←',
+        ArrowRight: '→',
+        ArrowUp: '↑',
+        ArrowDown: '↓',
+
+        Backquote: '`',
+        Minus: '-',
+        Equal: '=',
+        BracketLeft: '[',
+        BracketRight: ']',
+        Backslash: '\\',
+        Semicolon: ';',
+        Quote: "'",
+        Comma: ',',
+        Period: '.',
+        Slash: '/',
     };
 
-    const key = aliases[keyName] || keyName;
+    let key = aliases[keyName];
 
-    document.querySelectorAll('.keyboard-key').forEach(button => {
-        if (button.dataset.key.toLowerCase() === key.toLowerCase()) {
-            button.classList.toggle('pressed', isPressed);
+    if (!key) {
+        if (keyName.startsWith('Key')) {
+            key = keyName.slice(3);
+        } else if (keyName.startsWith('Digit')) {
+            key = keyName.slice(5);
+        } else {
+            key = keyName;
         }
+    }
+
+const buttons = [...document.querySelectorAll('.keyboard-key')]
+.filter(button => button.dataset.key === key);
+
+if (buttons.length > 0) {
+    buttons.forEach(button => {
+        if (keyName === 'CapsLock') {
+            button.classList.add('pressed');
+
+            clearTimeout(button.capsLockFlashTimer);
+            button.capsLockFlashTimer = setTimeout(() => {
+                button.classList.remove('pressed');
+            }, 180);
+
+            return;
+        }
+
+        button.classList.toggle('pressed', isPressed);
     });
+} else {
+    console.log('KEYBOARD BUTTON NOT FOUND:', key);
 }
+}
+
 let totalKeyPresses = 0;
 let keyboardAnalyticsEnabled = true;
 let analyticsLoaded = false;
@@ -584,8 +646,8 @@ const keyCounts = {};
 const modifierCounts = {
     Ctrl: 0,
     Shift: 0,
-    Alt: 0,
-    Win: 0,
+    Option: 0,
+    Command: 0,
 };
 
 const heldAnalyticsKeys = new Set();
@@ -655,8 +717,8 @@ resetAnalyticsBtn.addEventListener('click', async () => {
 
     modifierCounts.Ctrl = 0;
     modifierCounts.Shift = 0;
-    modifierCounts.Alt = 0;
-    modifierCounts.Win = 0;
+    modifierCounts.Option = 0;
+    modifierCounts.Command = 0;
 
     heldAnalyticsKeys.clear();
 
@@ -689,7 +751,8 @@ function updateDashboard() {
 }
 
 window.appHop.onPhysicalKeyDown(keyName => {
-
+console.log('PHYSICAL KEY:', keyName);
+console.log('ANALYTICS CHECK:', analyticsLoaded, keyboardAnalyticsEnabled);
     if (analyticsLoaded && keyboardAnalyticsEnabled && !heldAnalyticsKeys.has(keyName)) {
 
         heldAnalyticsKeys.add(keyName);
@@ -697,8 +760,22 @@ window.appHop.onPhysicalKeyDown(keyName => {
 
         keyCounts[keyName] = (keyCounts[keyName] || 0) + 1;
 
-        if (['Ctrl', 'Shift', 'Alt', 'Win'].includes(keyName)) {
-            modifierCounts[keyName]++;
+        const modifierMap ={
+            ControlLeft: 'Ctrl',
+            ControlRight: 'Ctrl',
+            ShiftLeft: 'Shift',
+            ShiftRight: 'Shift',
+            AltLeft: 'Option',
+            AltRight: 'Option',
+            MetaLeft: 'Command',
+            MetaRight: 'Command'
+        };
+
+        const modifier = modifierMap[keyName];
+
+        if (modifier) {
+            modifierCounts[modifier]++;
+            console.log('MODIFIER COUNT:', modifier, modifierCounts[modifier]);
         }
 
         updateKeyboardAnalytics();
@@ -710,6 +787,7 @@ window.appHop.onPhysicalKeyDown(keyName => {
 });
 
 window.appHop.onPhysicalKeyUp(keyName => {
+    console.log('RENDERER KEY UP:', keyName);
 
     heldAnalyticsKeys.delete(keyName);
 

@@ -1,7 +1,9 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut  } = require('electron');
+let mainWindow;
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
+const hook = require('domkeys');
 const dataPath = path.join(app.getPath('userData'), 'app-hop-data.json');
 
 let appData = {
@@ -56,7 +58,7 @@ function saveData() {
 }
 
 function createWindow() {
-    const mainWindow = new BrowserWindow({
+    mainWindow = new BrowserWindow({
         width: 1200,
         height: 850,
         title: 'App Hop',
@@ -98,8 +100,21 @@ return globalShortcut.register(accelerator, () => {
                 }
             });
         }
-        });
+
+        if (action.type === 'close') {
+            const appName = path.basename(path.resolve(action.path), '.app');
+
+            execFile('/usr/bin/osascript', [
+                '-e',
+                `tell application "${appName}" to quit`
+            ], error => {
+                if (error) {
+                    console.error('Could not close app:', error);
+                }
+            });
+        }
     });
+});
 }
 
 ipcMain.handle('register-shortcut', (event, shortcut) => {
@@ -343,12 +358,27 @@ app.whenReady().then(() => {
     });
 
     createWindow();
+
+hook.on('keydown', (event) => {
+    const keyName = event.code;
+    if (mainWindow && keyName) {
+        mainWindow.webContents.send('physical-keydown', keyName);
+    }
+});
+
+hook.on('keyup', (event) => {
+    const keyName = event.code;
+
+    if (mainWindow && keyName) {
+        mainWindow.webContents.send('physical-keyup', keyName);
+    }
 });
 
     app.on('activate', () => {
         if (BrowserWindow.getAllWindows().length === 0) {
             createWindow();
         }
+});
 });
 
 app.on('window-all-closed', () => {
