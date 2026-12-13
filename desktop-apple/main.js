@@ -1,5 +1,40 @@
-const { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut  } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, Tray, Menu, nativeImage, screen  } = require('electron');
 let mainWindow;
+let tray = null;
+let islandWindow = null;
+function createTray() {
+    const iconPath = path.join(__dirname, 'assets', 'tray-icon.png');
+
+    const icon = nativeImage.createFromPath(iconPath);
+    icon.setTemplateImage(true);
+
+    tray = new Tray(icon);
+    tray.setToolTip('App Hop');
+    console.log('Tray created:', !!tray);
+    console.log('Tray bounds:', tray.getBounds());
+
+    const contextMenu = Menu.buildFromTemplate([
+        {
+            label: 'Open App Hop',
+            click: () => {
+                if (!mainWindow) createWindow();
+
+                mainWindow.show();
+                mainWindow.focus();
+            }
+        },
+        {
+            label: 'Quit App Hop',
+            click: () => {
+                app.quit();
+            }
+        }
+    ]);
+
+    tray.on('click', () => {
+        tray.popUpContextMenu(contextMenu);
+    });
+}
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
@@ -12,7 +47,9 @@ let appData = {
         startWithWindows: true,
         theme: 'dark',
         accent: 'black',
-        keyboardAnalytics: true
+        keyboardAnalytics: true,
+        showIsland: true,
+        islandStyle: 'auto'
     },
     analytics: {
         totalKeyPresses: 0,
@@ -62,6 +99,7 @@ function createWindow() {
         width: 1200,
         height: 850,
         title: 'App Hop',
+        show: true,
         backgroundColor: '#1e1e1e',
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -71,6 +109,53 @@ function createWindow() {
     });
 
     mainWindow.loadFile('index.html');
+    mainWindow.on('close', (event) => {
+        if (appData.settings.minimiseToTray) {
+            event.preventDefault();
+            mainWindow.hide();
+        }
+    });
+}
+
+function createIslandWindow() {
+    const display = screen.getPrimaryDisplay();
+    console.log('Display bounds:', display.bounds);
+    console.log('Display work area;', display.workArea);
+    const { x, y, width } = display.bounds;
+    const islandWidth = 240;
+    const islandHeight = 42;
+
+    islandWindow = new BrowserWindow({
+        width: islandWidth,
+        height: islandHeight,
+        x: Math.round(x + (width - islandWidth) / 2),
+        y: y -10,
+        frame:false,
+        transparent: true,
+        resizable: false,
+        movable: false,
+        minimizable: false,
+        closable: false,
+        focusable: false,
+        skipTaskbar: true,
+        hasShadow: false,
+        alwaysOnTop: true,
+        fullscreenable: false,
+        webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false
+        }
+    });
+
+    islandWindow.setVisibleOnAllWorkspaces(true);
+    islandWindow.setAlwaysOnTop(true, 'screen-saver');
+    console.log('Island position:', islandWindow.getBounds());
+    console.log('Display:', screen.getPrimaryDisplay().bounds);
+    islandWindow.loadFile('island.html');
+
+    islandWindow.on('closed', () => {
+        islandWindow = null;
+    });
 }
 
 function registerGlobalShortcut(shortcut) {
@@ -265,7 +350,7 @@ ipcMain.handle('delete-all-shortcuts', () => {
 });
 
 ipcMain.handle('get-start-with-windows', () => {
-    return app.getLoginItemSettings().openAtLOgin;
+    return app.getLoginItemSettings().openAtLogin;
 });
 
 ipcMain.handle('set-start-with-windows', (event, enabled) => {
@@ -286,8 +371,49 @@ ipcMain.handle('set-minimise-to-tray', (event, enabled) => {
     if (typeof enabled !== 'boolean') return false;
 
     appData.settings.minimiseToTray = enabled;
+
+    if (enabled) {
+        if (!tray) createTray();
+    } else {
+        if (tray) {
+            tray.destroy();
+            tray = null;
+        }
+    }
+
     saveData();
-    
+    return true;
+});
+
+ipcMain.handle('set-show-island', (event, enabled) => {
+    if (typeof enabled !== 'boolean') return false;
+
+    appData.settings.showIsland = enabled;
+
+    if (enabled) {
+        if (!islandWindow) {
+            createIslandWindow();
+        }
+    } else {
+        if (islandWindow) {
+            islandWindow.destroy();
+            islandWindow = null;
+        }
+    }
+
+    saveData();
+    return true;
+});
+
+ipcMain.handle('get-island-style', () => {
+    return appData.settings.islandStyle;
+});
+
+ipcMain.handle('set-island-style', (event, style) => {
+    if (!['auto', 'notch', 'pill'].includes(style)) return false;
+
+    appData.settings.islandStyle = style;
+    saveData();
 
     return true;
 });
@@ -346,6 +472,9 @@ ipcMain.handle('set-analytics', (event, analytics) => {
 
 app.whenReady().then(() => {
     loadData();
+    if (appData.settings.showIsland) {
+        createIslandWindow();
+    }
 
     appData.shortcuts.forEach(shortcut => {
         if (shortcut.enabled !== false) {
@@ -357,7 +486,7 @@ app.whenReady().then(() => {
         }
     });
 
-    createWindow();
+    createTray();
 
 hook.on('keydown', (event) => {
     const keyName = event.code;

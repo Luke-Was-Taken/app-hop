@@ -936,3 +936,24 @@ showKeyboardAnalytics.addEventListener('change', async () => {
     analyticsPanel.hidden = !enabled;
     analyticsPanel.style.display = enabled ? '' : 'none';
 });
+
+const showIsland= document.getElementById('showIsland');
+const islandStyle = document.getElementById('islandStyle');
+
+async function loadIslandSettings() {
+    const enabled = await window.appHop.getShowIsland();
+    const style = await window.appHop.getIslandStyle();
+
+    showIsland.checked = enabled;
+    islandStyle.value = style;
+}
+
+loadIslandSettings();
+
+showIsland.addEventListener('change', async () => {
+    await window.appHop.setShowIsland(showIsland.checked);
+});
+
+islandStyle.addEventListener('change', async () => {
+    await window.appHop.setIslandStyle(islandStyle.value);
+});

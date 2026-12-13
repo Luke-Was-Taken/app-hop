@@ -1,0 +1,21 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: transparent;
+    overflow: hidden;
+}
+
+#island {
+    width: 240px;
+    height: 42px;
+    background: #000;
+    border-radius: 0 0 22px 22px;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: -apple-system, sans-serif;
+}

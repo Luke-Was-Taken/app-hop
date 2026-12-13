@@ -15,6 +15,15 @@ contextBridge.exposeInMainWorld('appHop', {
     getTheme: () => ipcRenderer.invoke('get-theme'),
     setTheme: (theme) => ipcRenderer.invoke('set-theme', theme),
     getAccent: () => ipcRenderer.invoke('get-accent'),
+    getShowIsland: () => ipcRenderer.invoke('get-show-island'),
+
+    setShowIsland: (enabled) =>
+        ipcRenderer.invoke('set-show-island', enabled),
+
+    getIslandStyles: () => ipcRenderer.invoke('get-island-style'),
+
+    setIslandStyle: (style) =>
+        ipcRenderer.invoke('set-island-style', style),
     setAccent: (accent) => ipcRenderer.invoke('set-accent', accent),
     getKeyboardAnalytics: () => ipcRenderer.invoke('get-keyboard-analytics'),
     setKeyboardAnalytics: (enabled) =>
