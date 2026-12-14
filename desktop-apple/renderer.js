@@ -343,7 +343,13 @@ document.getElementById('addShortcutBtn').addEventListener('click', async () => 
 });
 
 document.getElementById('recordShortcutBtn').addEventListener('click', () => {
+    pressedShortcutKeys.clear();
+
+    recordedKeys = null;
+    recordedKeysDisplay = null;
+
     isRecordingShortcut = true;
+
     document.getElementById('shortcutKeys').textContent = 'Press your shortcut keys'
 });
 
@@ -395,78 +401,54 @@ const shiftedSymbolToBase = {
     '~': '`',
 };
 
+const pressedShortcutKeys = new Set();
+
 document.addEventListener('keydown', (event) => {
     if (!isRecordingShortcut) return;
 
     event.preventDefault();
+    event.stopPropagation();
 
     const modifierMap = {
-        ControlLeft: 'Ctrl',
-        ControlRight: 'Ctrl',
-        ShiftLeft: 'Shift',
-        ShiftRight: 'Shift',
-        AltLeft: 'Alt',
-        AltRight: 'Alt',
-        MetaLeft: 'Win',
-        MetaRight: 'Win',
-    };
-
-    const modifier = modifierMap[keyName];
-
-    if (modifier) {
-        modifierCounts[modifier]++;
-        console.log('MODIFIER COUNT:', modifier, modifierCounts[modifier]);
-    }
-
-    const keys = [];
-
-    if (event.ctrlKey) keys.push('Control');
-    if (event.altKey) keys.push('Option');
-    if (event.shiftKey) keys.push('Shift');
-    if (event.metaKey) keys.push('Command');
-
-    const baseKey = shiftedSymbolToBase[event.key] || event.key;
-
-    const key = baseKey === ' '
-    ? 'Space'
-    : baseKey.length === 1
-    ? baseKey.toUpperCase()
-    : baseKey;
-
-    keys.push(key);
-    recordedKeys = keys.join(' + ');
-
-    const displayKey = event.shiftKey && shiftedSymbols[baseKey]
-    ? shiftedSymbols[baseKey]
-    : baseKey === ' '
-    ? 'Space'
-    : baseKey.length === 1
-    ? (event.shiftKey ? baseKey.toUpperCase() : baseKey.toLowerCase())
-    : baseKey;
-
-    const displayKeys = [...keys.slice(0, -1), displayKey];
-    recordedKeysDisplay = displayKeys.join(' + ');
-
-    document.getElementById('shortcutKeys').textContent = recordedKeysDisplay;
-    isRecordingShortcut = false;
-});
-
-document.addEventListener('keyup', (event) => {
-    if (!isRecordingShortcut) return;
-
-    const modifierNames = {
         Control: 'Control',
         Alt: 'Option',
         Shift: 'Shift',
         Meta: 'Command'
     };
 
-    if (!modifierNames[event.key]) return;
+    const key = modifierMap[event.key] || (
+        event.key === ' ' ? 'Space' : event.key
+    );
 
-    recordedKeys = modifierNames[event.key];
+    pressedShortcutKeys.add(key);
+
+    const order = ['Control', 'Option', 'Shift', 'Command'];
+
+    const modifiers = order.filter(key => pressedShortcutKeys.has(key));
+
+    const normalKeys = [...pressedShortcutKeys].filter(
+        key => !order.includes(key)
+    );
+
+    const displayKeys = [...modifiers, ...normalKeys];
+
+    recordedKeys = displayKeys.join(' + ');
     recordedKeysDisplay = recordedKeys;
 
-    document.getElementById('shortcutKeys').textContent = recordedKeysDisplay
+    document.getElementById('shortcutKeys').textContent =
+    recordedKeysDisplay;
+});
+
+document.addEventListener('keyup', (event) => {
+    if (!isRecordingShortcut) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+
+    const modifierKeys = ['Control', 'Alt', 'Shift', 'Meta'];
+
+    if (modifierKeys.includes(event.key)) return;
+
     isRecordingShortcut = false;
 });
 
@@ -750,11 +732,10 @@ function updateDashboard() {
     uniqueApps.size;
 }
 
-window.appHop.onPhysicalKeyDown(keyName => {
-console.log('PHYSICAL KEY:', keyName);
-console.log('ANALYTICS CHECK:', analyticsLoaded, keyboardAnalyticsEnabled);
-    if (analyticsLoaded && keyboardAnalyticsEnabled && !heldAnalyticsKeys.has(keyName)) {
+window.appHop.onPhysicalKeyDown(keyData => {
+const keyName = keyData.code;
 
+    if (analyticsLoaded && keyboardAnalyticsEnabled && !heldAnalyticsKeys.has(keyName)) {
         heldAnalyticsKeys.add(keyName);
         totalKeyPresses++;
 
@@ -775,7 +756,6 @@ console.log('ANALYTICS CHECK:', analyticsLoaded, keyboardAnalyticsEnabled);
 
         if (modifier) {
             modifierCounts[modifier]++;
-            console.log('MODIFIER COUNT:', modifier, modifierCounts[modifier]);
         }
 
         updateKeyboardAnalytics();
@@ -786,11 +766,10 @@ console.log('ANALYTICS CHECK:', analyticsLoaded, keyboardAnalyticsEnabled);
     updatePhysicalKey(keyName, true);
 });
 
-window.appHop.onPhysicalKeyUp(keyName => {
-    console.log('RENDERER KEY UP:', keyName);
+window.appHop.onPhysicalKeyUp(keyData => {
+const keyName = keyData.code;
 
     heldAnalyticsKeys.delete(keyName);
-
     updatePhysicalKey(keyName, false);
 });
 
@@ -884,23 +863,23 @@ startWithWindows.addEventListener('change', async () => {
 
 const minimiseToTray = document.getElementById('minimiseToTray');
 
-window.appHop.getMinimiseToTray().then(enabled => {
+async function loadMinimiseToTray() {
+    const enabled = await window.appHop.getMinimiseToTray();
     minimiseToTray.checked = enabled;
-});
+}
 
-window.appHop.onRestoredFromTray(() => {
-    showPage('dashboard');
-
-    minimiseToTray.checked = false;
-});
+loadMinimiseToTray();
 
 minimiseToTray.addEventListener('change', async () => {
+    const previousState = !minimiseToTray.checked;
 
-    const enabled = await window.appHop.setMinimiseToTray(
+    const saved = await window.appHop.setMinimiseToTray(
         minimiseToTray.checked
     );
 
-    minimiseToTray.checked = enabled;
+    if (!saved) {
+        minimiseToTray.checked = previousState;
+    }
 });
 
 const showKeyboardAnalytics = document.getElementById('showKeyboardAnalytics');

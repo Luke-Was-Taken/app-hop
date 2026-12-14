@@ -2,10 +2,13 @@ const { app, BrowserWindow, ipcMain, dialog, shell, globalShortcut, Tray, Menu, 
 let mainWindow;
 let tray = null;
 let islandWindow = null;
+let islandProcess = null;
 function createTray() {
     const iconPath = path.join(__dirname, 'assets', 'tray-icon.png');
 
-    const icon = nativeImage.createFromPath(iconPath);
+    const icon = nativeImage.createFromPath(iconPath)
+    .resize({ width: 24, height: 24});
+    
     icon.setTemplateImage(true);
 
     tray = new Tray(icon);
@@ -37,7 +40,7 @@ function createTray() {
 }
 const path = require('path');
 const fs = require('fs');
-const { execFile } = require('child_process');
+const { execFile, spawn } = require('child_process');
 const hook = require('domkeys');
 const dataPath = path.join(app.getPath('userData'), 'app-hop-data.json');
 
@@ -54,6 +57,7 @@ let appData = {
     analytics: {
         totalKeyPresses: 0,
         keyCounts: {},
+        pressedKeys: [],
         modifierCounts: {
             Ctrl: 0,
             Shift: 0,
@@ -62,6 +66,7 @@ let appData = {
         }
     }
 };
+const pressedKeys = new Set();
 
 function loadData() {
     try {
@@ -156,6 +161,37 @@ function createIslandWindow() {
     islandWindow.on('closed', () => {
         islandWindow = null;
     });
+}
+
+function startNativeIsland() {
+    if (islandProcess) return;
+
+    const islandPath = path.join(__dirname, 'AppHopIsland');
+
+    islandProcess = spawn(islandPath, [dataPath], {
+        stdio: 'inherit'
+    });
+
+    islandProcess.on('error', (error) => {
+        console.error('Could not start native island:', error);
+        islandProcess = null;
+    });
+
+    islandProcess.on('exit', () => {
+        islandProcess = null;
+        console.log('Native island stopper');
+    });
+
+    console.log('Native island started');
+}
+
+function stopNativeIsland() {
+    if (!islandProcess) return;
+
+    islandProcess.kill();
+    islandProcess = null;
+
+    console.log('Native island stopped');
 }
 
 function registerGlobalShortcut(shortcut) {
@@ -385,20 +421,19 @@ ipcMain.handle('set-minimise-to-tray', (event, enabled) => {
     return true;
 });
 
+ipcMain.handle('get-show-island', () => {
+    return appData.settings.showIsland;
+});
+
 ipcMain.handle('set-show-island', (event, enabled) => {
     if (typeof enabled !== 'boolean') return false;
 
     appData.settings.showIsland = enabled;
 
-    if (enabled) {
-        if (!islandWindow) {
-            createIslandWindow();
-        }
-    } else {
-        if (islandWindow) {
-            islandWindow.destroy();
-            islandWindow = null;
-        }
+        if (enabled) {
+            startNativeIsland();
+        } else {
+            stopNativeIsland();
     }
 
     saveData();
@@ -472,8 +507,11 @@ ipcMain.handle('set-analytics', (event, analytics) => {
 
 app.whenReady().then(() => {
     loadData();
+    pressedKeys.clear();
+    appData.analytics.pressedKeys = [];
+    saveData();
     if (appData.settings.showIsland) {
-        createIslandWindow();
+        startNativeIsland();
     }
 
     appData.shortcuts.forEach(shortcut => {
@@ -486,20 +524,48 @@ app.whenReady().then(() => {
         }
     });
 
-    createTray();
+    if (appData.settings.minimiseToTray) {
+        createTray();
+    }
 
+    createWindow();
 hook.on('keydown', (event) => {
-    const keyName = event.code;
-    if (mainWindow && keyName) {
-        mainWindow.webContents.send('physical-keydown', keyName);
+    if (!event.code) return;
+
+    pressedKeys.add(event.code);
+
+    appData.analytics.pressedKeys = [...pressedKeys];
+    saveData();
+
+    if (mainWindow) {
+        mainWindow.webContents.send('physical-keydown', {
+            code: event.code,
+            key: event.key,
+            metaKey: event.metaKey,
+            altKey: event.altKey,
+            ctrlKey: event.ctrlKey,
+            shiftKey: event.shiftKey
+        });
     }
 });
 
 hook.on('keyup', (event) => {
-    const keyName = event.code;
+    if (!event.code) return;
 
-    if (mainWindow && keyName) {
-        mainWindow.webContents.send('physical-keyup', keyName);
+    pressedKeys.delete(event.code);
+
+    appData.analytics.pressedKeys = [...pressedKeys];
+    saveData();
+
+    if (mainWindow) {
+        mainWindow.webContents.send('physical-keyup', {
+            code: event.code,
+            key: event.key,
+            metaKey: event.metaKey,
+            altKey: event.altKey,
+            ctrlKey: event.ctrlKey,
+            shiftKey: event.shiftKey
+        });
     }
 });
 

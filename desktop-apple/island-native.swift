@@ -1,5 +1,70 @@
 import AppKit
 import SwiftUI
+import Foundation
+
+struct AppHopData: Decodable {
+    let shortcuts: [Shortcut]
+    let analytics: Analytics
+
+    struct Shortcut: Decodable {
+        let enabled: Bool?
+        let actions: [Action]?
+    }
+
+    struct Action: Decodable {
+        let type: String?
+        let path: String?
+    }
+
+    struct Analytics: Decodable {
+        let totalKeyPresses: Int?
+        let pressedKeys: [String]?
+    }
+}
+
+class AppHopDataStore: ObservableObject {
+    @Published var totalShortcuts = 0
+    @Published var totalKeyPresses = 0
+    @Published var pressedKeys: Set<String> = []
+    @Published var activeShortcuts = 0
+    @Published var appsConfigured = 0
+
+    private let fileURL: URL
+
+    init(filePath: String) {
+        fileURL = URL(fileURLWithPath: filePath)
+
+        refresh()
+
+        Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { _ in
+        self.refresh()
+        }
+    }
+
+    func refresh() {
+        do {
+            let data = try Data(contentsOf: fileURL)
+            let appData = try JSONDecoder().decode(AppHopData.self, from: data)
+
+            totalShortcuts = appData.shortcuts.count
+
+            activeShortcuts = appData.shortcuts.filter {
+                $0.enabled != false
+            }.count
+
+            totalKeyPresses = appData.analytics.totalKeyPresses ?? 0
+            pressedKeys = Set(appData.analytics.pressedKeys ?? [])
+
+            let paths = appData.shortcuts
+            .flatMap { $0.actions ?? [] }
+            .compactMap { $0.path }
+
+            appsConfigured = Set(paths).count
+        } catch {
+            print("Could not read App Hop data:", error)
+        }
+    }
+}
 
 struct NotchSilhouette: Shape {
     var bottomRadius: CGFloat
@@ -31,6 +96,7 @@ struct NotchSilhouette: Shape {
 }
 
 struct IslandCapsule: View {
+    @ObservedObject var dataStore: AppHopDataStore
     let notchWidth: CGFloat
     let notchHeight: CGFloat
 
@@ -318,7 +384,7 @@ private func appearanceDropdown(
                                     Button {
                                         showSettings = false
                                     } label: {
-                                        HStack(spacing: 6) {
+                                        HStack(spacing: 4) {
                                             Image(systemName: "chevron.left")
                                             Text("Back")
                                         }
@@ -440,10 +506,10 @@ private func appearanceDropdown(
                                         GridItem(.flexible()),
                                         GridItem(.flexible())
                                     ], spacing: 10) {
-                                        statCard("Total Shortcuts", value: "-", icon: "keyboard")
-                                        statCard("Keys Pressed", value: "-", icon: "command")
-                                        statCard("Active Shortcuts", value: "-", icon: "checkmark.circle")
-                                        statCard("Apps Configured", value: "-", icon: "app")
+                                        statCard("Total Shortcuts", value: "\(dataStore.totalShortcuts)", icon: "keyboard")
+                                        statCard("Keys Pressed", value: "\(dataStore.totalKeyPresses)", icon: "command")
+                                        statCard("Active Shortcuts", value: "\(dataStore.activeShortcuts)", icon: "checkmark.circle")
+                                        statCard("Apps Configured", value: "\(dataStore.activeShortcuts)", icon: "app")
                                     }
 
                                 Text("Recent Activity")
@@ -457,8 +523,7 @@ private func appearanceDropdown(
                                     .font(.headline)
                                     .foregroundStyle(.white)
 
-                                    Text("Your live keyboard will appear here.")
-                                    .foregroundStyle(.gray)
+                                    LiveKeyboardView(pressedKeys: dataStore.pressedKeys)
                                 }
                                 .containerRelativeFrame(.vertical)
                                 
@@ -532,8 +597,104 @@ private func appearanceDropdown(
 }
 }
 
+
+struct LiveKeyboardView: View {
+    let pressedKeys: Set<String>
+
+    private let rows = [
+        ["esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"],
+        ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="],
+        ["tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"],
+        ["caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";","'"],
+        ["shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"],
+        ["fn", "control", "option", "command", "space", "command", "option", "←", "↑", "↓", "→"]
+    ]
+
+    private func keyWidth(_ key: String) -> CGFloat {
+        switch key {
+            case "space": return 125
+            case "shift": return 55
+            case "command": return 44
+            case "control", "option": return 40
+            case "tab", "caps": return 34
+            case "esc": return 30
+            default: return 24
+        }
+    }
+
+    private func keyCode(_ key: String) -> [String] {
+        switch key {
+            case "esc": return ["Escape"]
+            case "space": return ["Space"]
+            case "fn": return ["Fn"]
+            case "tab": return ["Tab"]
+            case "caps": return ["CapsLock"]
+            case "shift": return ["ShiftLeft", "ShiftRight"]
+            case "control": return ["ControlLeft", "ControlRight"]
+            case "option": return ["AltLeft", "AltRight"]
+            case "command": return ["MetaLeft", "MetaRight"]
+
+            case "←": return ["ArrowLeft"]
+            case "↑": return ["ArrowUp"]
+            case "↓": return ["ArrowDown"]
+            case "→": return ["ArrowRight"]
+
+            case "`": return ["Backquote"]
+            case "-": return ["Minus"]
+            case "=": return ["Equal"]
+            case "[": return ["BracketLeft"]
+            case "]": return ["BracketRight"]
+            case ";": return ["Semicolon"]
+            case "'": return ["Quote"]
+            case ",": return ["Comma"]
+            case ".": return ["Period"]
+            case "/": return ["Slash"]
+            
+            default:
+            if key.count == 1 {
+                let character = key.uppercased()
+
+                if character >= "A" && character <= "Z" {
+                    return ["Key\(character)"]
+                }
+                if character >= "0" && character <= "g" {
+                    return ["Digit\(character)"]
+                }
+            }
+
+            if key.hasPrefix("F"), Int(key.dropFirst()) != nil {
+                return [key]
+            }
+
+            return []
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+        ForEach(rows.indices, id: \.self) { row in
+        HStack(spacing: 6) {
+        ForEach(rows[row], id: \.self) { key in
+        let isPressed = keyCode(key).contains {
+            pressedKeys.contains($0)
+        }
+
+        Text(key == "space" ? "" : key.uppercased())
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(isPressed ? .black : .white)
+        .frame(width: keyWidth(key), height: 27)
+        .background(
+            isPressed ? Color.green : Color.white.opacity(0.12)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+             }
+            }
+        }
+    }
+    }
+}
+
 class IslandPanel: NSPanel {
-    
     override var canBecomeKey: Bool {
         true
     }
@@ -620,7 +781,20 @@ panel.hasShadow = false
 panel.ignoresMouseEvents = false
 panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
 
-let hostingView = NSHostingView(rootView: IslandCapsule(notchWidth: notchWidth, notchHeight: notchHeight))
+let dataPath = CommandLine.arguments.count > 1
+? CommandLine.arguments[1]
+: FileManager.default.temporaryDirectory
+.appendingPathComponent("app-hop-data.json").path
+
+let dataStore = AppHopDataStore(filePath: dataPath)
+
+let hostingView = NSHostingView(
+    rootView: IslandCapsule(
+        dataStore: dataStore,
+        notchWidth: notchWidth,
+        notchHeight: notchHeight
+    )
+)
 hostingView.frame = NSRect(x: 0, y: 0, width: width, height: height)
 hostingView.wantsLayer = true
 hostingView.layer?.backgroundColor = NSColor.clear.cgColor

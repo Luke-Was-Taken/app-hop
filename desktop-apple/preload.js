@@ -20,7 +20,7 @@ contextBridge.exposeInMainWorld('appHop', {
     setShowIsland: (enabled) =>
         ipcRenderer.invoke('set-show-island', enabled),
 
-    getIslandStyles: () => ipcRenderer.invoke('get-island-style'),
+    getIslandStyle: () => ipcRenderer.invoke('get-island-style'),
 
     setIslandStyle: (style) =>
         ipcRenderer.invoke('set-island-style', style),
@@ -44,12 +44,13 @@ contextBridge.exposeInMainWorld('appHop', {
     },
 
     onPhysicalKeyDown: (callback) => {
-        ipcRenderer.on('physical-keydown', (event, keyName) => {
-            callback(keyName);
+        ipcRenderer.on('physical-keydown', (event, keyData) => {
+            callback(keyData);
         });
     },
     
     onPhysicalKeyUp: (callback) => {
-        ipcRenderer.on('physical-keyup', (event, keyName) => callback(keyName));
+        ipcRenderer.on('physical-keyup', (event, keyData) =>
+            callback(keyData));
     }
 });
