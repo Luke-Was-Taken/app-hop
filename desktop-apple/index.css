@@ -564,3 +564,44 @@ width: 75px !important;
     transform: scale(1.05);
     box-shadow: none;
 }
+
+.islandAdvancedHeader {
+    margin-top: 25px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border);
+}
+
+#islandAdvancedToggle {
+    background: transparent;
+    color: var(--text);
+    border: none;
+    padding: 8px 0;
+    font-size: 15px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#islandAdvancedToggle:hover {
+    color: var(--accent);
+}
+
+#islandAdvancedSettings {
+    margin-top: 15px;
+    padding: 15px;
+    background: var(--background);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+#islandAdvancedSettings h3 {
+    margin-top: 20px;
+    margin-bottom: 10px;
+}
+
+#islandAdvancedSettings h3:first-child {
+    margin-top: 0;
+}
+
+#islandAdvancedSettins[hidden] {
+    display: none;
+}

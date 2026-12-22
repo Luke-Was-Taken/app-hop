@@ -5,7 +5,7 @@
     "main": "main.js",
     "scripts": {
         "start": "electron .",
-        "build": "electron-builder --mac --dir"
+        "build": "electron-builder --mac"
     },
     "build": {
         "appId": "com.apphop.desktop",
@@ -14,12 +14,19 @@
             "output": "dist"
         },
         "files": [
-            "**/*",
-            "!dist/**/*"
-        ],
+    "**/*",
+    "!dist/**/*"
+],
+"extraResources": [
+    {
+        "from": "AppHopIsland",
+        "to": "AppHopIsland"
+    }
+],
         "mac": {
-            "target": "dmg",
-            "category": "public.app-category.utilities",
+    "icon": "assets/app-hop.icns",
+    "target": "dmg",
+    "category": "public.app-category.utilities",
             "identity": "-",
             "hardenedRuntime": true,
             "entitlements": "build/entitlements.mac.plist",

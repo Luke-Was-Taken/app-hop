@@ -5,6 +5,18 @@ import Foundation
 struct AppHopData: Decodable {
     let shortcuts: [Shortcut]
     let analytics: Analytics
+    let settings: Settings
+
+    struct Settings: Decodable {
+        let logoStyle: String?
+        let textStyle: String?
+        let widthStyle: String?
+        let heightStyle: String?
+        let cornerStyle: String?
+        let islandSize: String?
+        let outlineThickness: String?
+        let islandShape: String?
+    }
 
     struct Shortcut: Decodable {
         let enabled: Bool?
@@ -19,6 +31,8 @@ struct AppHopData: Decodable {
     struct Analytics: Decodable {
         let totalKeyPresses: Int?
         let pressedKeys: [String]?
+        let keyCounts: [String: Int]?
+        let modifierCounts: [String: Int]?
     }
 }
 
@@ -28,6 +42,19 @@ class AppHopDataStore: ObservableObject {
     @Published var pressedKeys: Set<String> = []
     @Published var activeShortcuts = 0
     @Published var appsConfigured = 0
+    @Published var mostPressedKey = "No data yet"
+    @Published var mostPressedKeyCount = 0
+
+    @Published var mostUsedModifier = "No data yet"
+    @Published var mostUsedModifierCount = 0
+    @Published var logoStyle = "both"
+    @Published var textStyle = "on"
+    @Published var widthStyle = "wide"
+    @Published var heightStyle = "slightlyTall"
+    @Published var cornerStyle = "default"
+    @Published var islandSize = "extraLarge"
+    @Published var outlineThickness = "off"
+    @Published var islandShape = "notch"
 
     private let fileURL: URL
 
@@ -42,9 +69,38 @@ class AppHopDataStore: ObservableObject {
     }
 
     func refresh() {
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            return
+        }
+
         do {
             let data = try Data(contentsOf: fileURL)
             let appData = try JSONDecoder().decode(AppHopData.self, from: data)
+            let settings = appData.settings
+            if logoStyle != (settings.logoStyle ?? "both") {
+                logoStyle = settings.logoStyle ?? "both"
+            }
+            if textStyle != (settings.textStyle ?? "center") {
+                textStyle = settings.textStyle ?? "center"
+            }
+            if widthStyle != (settings.widthStyle ?? "wide") {
+                widthStyle = settings.widthStyle ?? "wide"
+            }
+            if heightStyle != (settings.heightStyle ?? "slightlyTall") {
+                heightStyle = settings.heightStyle ?? "slightlyTall"
+            }
+            if cornerStyle != (settings.cornerStyle ?? "default") {
+                cornerStyle = settings.cornerStyle ?? "default"
+            }
+            if islandSize != (settings.islandSize ?? "extraLarge") {
+                islandSize = settings.islandSize ?? "extraLarge"
+            }
+            if outlineThickness != (settings.outlineThickness ?? "off") {
+                outlineThickness = settings.outlineThickness ?? "off"
+            }
+            if islandShape != (settings.islandShape ?? "notch") {
+                islandShape = settings.islandShape ?? "notch"
+            }
 
             totalShortcuts = appData.shortcuts.count
 
@@ -54,6 +110,25 @@ class AppHopDataStore: ObservableObject {
 
             totalKeyPresses = appData.analytics.totalKeyPresses ?? 0
             pressedKeys = Set(appData.analytics.pressedKeys ?? [])
+            let keyCounts = appData.analytics.keyCounts ?? [:]
+
+            if let mostPressed = keyCounts.max(by: { $0.value < $1.value }) {
+                mostPressedKey = mostPressed.key
+                mostPressedKeyCount = mostPressed.value
+            } else {
+                mostPressedKey = "No data yet"
+                mostPressedKeyCount = 0
+            }
+
+            let modifierCounts = appData.analytics.modifierCounts ?? [:]
+
+            if let mostUsed = modifierCounts.max(by: { $0.value < $1.value}) {
+                mostUsedModifier = mostUsed.key
+                mostUsedModifierCount = mostUsed.value
+            } else {
+                mostUsedModifier = "No data yet"
+                mostUsedModifierCount = 0
+            }
 
             let paths = appData.shortcuts
             .flatMap { $0.actions ?? [] }
@@ -103,15 +178,33 @@ struct IslandCapsule: View {
     @State private var expanded = false
     @State private var showSettings = false
     @State private var currentPage = 0
-    @State private var logoStyle = "both"
-    @State private var textStyle = "center"
-    @State private var widthStyle = "wide"
-    @State private var heightStyle = "slightlyTall"
-    @State private var cornerStyle = "default"
     @State private var openDropdown: String? = nil
-    @State private var islandSize = "extraLarge"
-    @State private var outlineThickness = "off"
-    @State private var islandShape = "notch"
+    private var logoStyle: String { dataStore.logoStyle }
+    private var textStyle: String { dataStore.textStyle}
+    private var widthStyle: String { dataStore.widthStyle }
+    private var heightStyle: String { dataStore.heightStyle}
+    private var cornerStyle: String { dataStore.cornerStyle }
+    private var islandSize: String { dataStore.islandSize}
+    private var outlineThickness: String { dataStore.outlineThickness }
+    private var islandShape: String { dataStore.islandShape }
+
+private var logoSize: Double {
+    widthStyle == "notch" && heightStyle == "slightlyTall" ? 23 : 50
+}
+
+private var verticalPosition: Double { 0 }
+private var logoHorizontal: Double { 0 }
+private var textVertical: Double { 0 }
+private var textHorizontal: Double { 0 }
+
+    private var keyboardScale: CGFloat {
+        switch islandSize {
+            case "default": return 0.34
+            case "big": return 0.40
+            case "extraBig": return 0.47
+            default: return 0.57
+        }
+    }
     private var collapsedWidth: CGFloat {
         switch widthStyle {
             case "notch": return notchWidth
@@ -144,23 +237,60 @@ struct IslandCapsule: View {
 
         let image = NSImage(contentsOf: logoURL)
 
-        print("Logo path:", logoURL.path)
-        print("Logo loaded:", image != nil)
-
         return image
     }
 
-    @ViewBuilder
-    private var collapsedContent: some View {
-        if textStyle == "below" {
-            VStack(spacing: -15) {
-                HStack(spacing: widthStyle == "wide" ? 45 : 18) {
-                    if (logoStyle == "right" || logoStyle == "both") &&
-                        !(widthStyle == "notch" && heightStyle == "slightlyTall") {
+@ViewBuilder
+private var collapsedContent: some View {
+    if textStyle == "below" {
+        VStack(spacing: -15) {
+            HStack(spacing: widthStyle == "wide" ? 45 : 18) {
+                if logoStyle == "right" || logoStyle == "both" {
+                    Image(nsImage: appHopLogo!)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(width: 100, height: 100)
+                }
+
+                if logoStyle == "right" || logoStyle == "both" {
+                    Image(nsImage: appHopLogo!)
+                    .resizable()
+                    .scaledToFit()
+                    .scaleEffect(x: -1, y: 1)
+                    .frame(width:42, height: 42)
+                }
+            }
+
+            Text("APP HOP")
+            .font(.system(size: 17, weight: .bold))
+            .foregroundStyle(.white)
+            .tracking(2)
+        }
+    } else {
+        if (widthStyle == "wide" || widthStyle == "notch" || widthStyle == "slightlyWide") && heightStyle != "normal" {
+
+            if widthStyle == "notch" && heightStyle == "slightlyTall" {
+                EmptyView()
+            } else if widthStyle == "slightlyWide" && heightStyle == "tall" {
+                HStack(spacing: 8) {
+                    if logoStyle == "left" || logoStyle == "both" {
                         Image(nsImage: appHopLogo!)
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 100, height: 100)
+                        .frame(width: CGFloat(logoSize), height: CGFloat(logoSize))
+                        .offset(
+                            x: CGFloat(logoHorizontal),
+                            y: CGFloat(verticalPosition)
+                        )
+                    }
+
+                    if textStyle == "on"{
+                        Text("APP HOP")
+                        .font(.system(size: 30, weight: .bold))
+                        .foregroundStyle(.white)
+                        .tracking(2)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                     }
 
                     if logoStyle == "right" || logoStyle == "both" {
@@ -168,32 +298,29 @@ struct IslandCapsule: View {
                         .resizable()
                         .scaledToFit()
                         .scaleEffect(x: -1, y: 1)
-                        .frame(width: 42, height: 42)
+                        .frame(width: CGFloat(logoSize), height: CGFloat(logoSize))
                     }
                 }
+                .frame(width: collapsedWidth - 20, height: collapsedHeight)
+                .offset(y: 14)
 
-                Text("APP HOP")
-                .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(.white)
-                .tracking(2)
-            }
-        } else {
-            if (widthStyle == "wide" || widthStyle == "notch") && heightStyle != "normal" {
-                if widthStyle == "notch" && heightStyle == "slightlyTall" {
-                    EmptyView()
-                } else if (widthStyle == "wide" || widthStyle == "notch") && heightStyle != "normal" {
+            }  else if (widthStyle == "wide" || widthStyle == "notch") && heightStyle != "normal" {
                 VStack(spacing: 4) {
-                    HStack {
+                    HStack(spacing: 0) {
                         if (logoStyle == "right" || logoStyle == "both") &&
-                        !(widthStyle == "notch" && heightStyle == "tall") {
+                         !(widthStyle == "notch" && heightStyle == "tall") {
                             Image(nsImage: appHopLogo!)
                             .resizable()
                             .scaledToFit()
                             .frame(
-                                width: heightStyle == "tall" ? 73 : 50,
-                                height: heightStyle == "tall" ? 73 : 50
+                                width: CGFloat((heightStyle == "tall" ? 73.0 : 50.0) ?? (heightStyle == "tall" ? 73 : 50)),
+                                height: CGFloat((heightStyle == "tall" ? 73.0 : 50.0) ?? (heightStyle == "tall" ? 73 : 50))
                             )
-                            .offset(y: widthStyle == "wide" && heightStyle == "slightlyTall" ? -10 : 27)
+                            .offset(
+                                x: CGFloat(logoHorizontal),
+                                y: CGFloat(widthStyle == "wide" && heightStyle == "tall" ? 27 : (widthStyle == "wide" &&
+                                heightStyle == "slightlyTall" ? -10 : (widthStyle == "wide" ? -20 : 0)))
+                            )
                         }
 
                         Spacer()
@@ -205,51 +332,77 @@ struct IslandCapsule: View {
                             .scaledToFit()
                             .scaleEffect(x: -1, y: 1)
                             .frame(
-                                width: heightStyle == "tall" ? 73 : 50,
-                                height: heightStyle == "tall" ? 73 : 50
+                                width: CGFloat((heightStyle == "tall" ? 73.0 : 50.0) ?? (heightStyle == "tall" ? 73 : 50)),
+                                height: CGFloat((heightStyle == "tall" ? 73.0 : 50.0) ?? (heightStyle == "tall" ? 73 : 50))
                             )
                             .offset(y: widthStyle == "wide" && heightStyle == "slightlyTall" ? -10 : 27)
                         }
                     }
                     .frame(width: collapsedWidth - 20)
                     .padding(.top, 20)
-                    if textStyle == "center" && !(widthStyle == "wide" && heightStyle == "slightlyTall") { 
+                    
+                    if textStyle == "on" && !(widthStyle == "wide" && heightStyle == "slightlyTall") {
                         Text("APP HOP")
                         .font(.system(size: 42, weight: .bold))
                         .foregroundStyle(.white)
                         .tracking(2)
-                        .offset(y: widthStyle == "wide" ? -20: 0)
+                        .offset(y: widthStyle == "wide" && heightStyle == "tall" ? -28 : (widthStyle == "wide" ? -20 : 0))
                     }
                 }
-            } else {
-                HStack(spacing: 18) {
-                if (logoStyle == "left" || logoStyle == "both") &&
-                !(widthStyle == "notch" && heightStyle == "tall") {
-                    Image(nsImage: appHopLogo!)
-                    .resizable()
-                    .scaledToFit()
-                    .frame(width: 34, height: 34)
-                }
+            } else if widthStyle == "slightlyWide" && heightStyle == "slightlyTall" {
+                HStack {
+                    if logoStyle == "left" || logoStyle == "both" {
+                        Image(nsImage: appHopLogo!)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 34, height: 34)
+                        .offset(x: -12)
 
-                if textStyle == "center" {
-                    Text("APP HOP")
-                    .font(.system(size: 42, weight: .bold))
-                    .foregroundStyle(.white)
-                    .tracking(2)
-                }
+                        Spacer()
+                    }
 
-                if logoStyle == "right" || logoStyle == "both" {
-                    Image(nsImage: appHopLogo!)
-                    .resizable()
-                    .scaledToFit()
-                    .scaleEffect(x: -1, y: 1)
-                    .frame(width: 34, height: 34)
+                    
+                    if logoStyle == "right" || logoStyle == "both" {
+                        Spacer()
+
+                        Image(nsImage: appHopLogo!)
+                        .resizable()
+                        .scaledToFit()
+                        .scaleEffect(x: -1, y:1)
+                        .frame(width: 34, height: 34)
+                        .offset(x: 12)
+                    }
                 }
-            }
+                .frame(width: collapsedWidth - 29)
+
+} else {
+    HStack(spacing: 18) {
+        if logoStyle == "left" || logoStyle == "both" {
+            Image(nsImage: appHopLogo!)
+            .resizable()
+            .scaledToFit()
+            .frame(width: 34, height: 34)
+        }
+
+        if textStyle == "on" {
+            Text("APP HOP")
+            .font(.system(size: 42, weight: .bold))
+            .foregroundStyle(.white)
+            .tracking(2)
+        }
+
+        if logoStyle == "right" || logoStyle == "both" {
+            Image(nsImage: appHopLogo!)
+            .resizable()
+            .scaledToFit()
+            .scaleEffect(x: -1, y: 1)
+            .frame(width: 34, height: 34)
         }
     }
     }
+}
     }
+}
 private func statCard(
     _ title: String,
     value: String,
@@ -395,11 +548,12 @@ private func appearanceDropdown(
                                     }
                                     .buttonStyle(.plain)
                                 }
+                                .padding(.top, 35)
 
                                 HStack {
                                     Text("Logos").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Logos", selection: $logoStyle, options: [
+                                    appearanceDropdown("Logos", selection: $dataStore.logoStyle, options: [
                                         ("none", "None"),
                                         ("left", "Left"),
                                         ("right", "Right"),
@@ -410,7 +564,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Text").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Text", selection: $textStyle, options: [
+                                    appearanceDropdown("Text", selection: $dataStore.textStyle, options: [
                                         ("none", "None"),
                                         ("center", "Centre"),
                                         ("below", "Underneath")
@@ -420,7 +574,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Width").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Width", selection: $widthStyle, options: [
+                                    appearanceDropdown("Width", selection: $dataStore.widthStyle, options: [
                                         ("notch", "Notch"),
                                         ("slightlyWide", "Slightly wider"),
                                         ("wide", "Wide")
@@ -430,7 +584,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Height").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Height", selection: $heightStyle, options: [
+                                    appearanceDropdown("Height", selection: $dataStore.heightStyle, options: [
                                         ("normal", "Normal"),
                                         ("slightlyTall", "Slightly taller"),
                                         ("tall", "Tall")
@@ -440,7 +594,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Corner Roundness").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Corners", selection: $cornerStyle, options: [
+                                    appearanceDropdown("Corners", selection: $dataStore.cornerStyle, options: [
                                         ("default", "Default"),
                                         ("small", "Small"),
                                         ("medium", "Medium"),
@@ -451,7 +605,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Island Size").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Island Size", selection: $islandSize, options : [
+                                    appearanceDropdown("Island Size", selection: $dataStore.islandSize, options : [
                                         ("default", "Default"),
                                         ("big", "Big"),
                                         ("extraBig", "Extra Big"),
@@ -462,7 +616,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Notch Outline").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Notch Outline", selection: $outlineThickness, options: [
+                                    appearanceDropdown("Notch Outline", selection: $dataStore.outlineThickness, options: [
                                         ("off", "Off"),
                                         ("thin", "Thing"),
                                         ("medium", "Medium"),
@@ -474,7 +628,7 @@ private func appearanceDropdown(
                                 HStack {
                                     Text("Island Shape").foregroundStyle(.white)
                                     Spacer()
-                                    appearanceDropdown("Island Shape", selection: $islandShape, options: [
+                                    appearanceDropdown("Island Shape", selection: $dataStore.islandShape, options: [
                                         ("notch", "Notch"),
                                         ("pill", "Pill"),
                                         ("rectangle", "Rectangle")
@@ -482,7 +636,11 @@ private func appearanceDropdown(
                                 }
                             }
                         } else {
-                            LazyVStack(spacing: 0) {
+                            LazyVStack(spacing:
+                            islandSize == "default" ? 100 :
+                            islandSize == "big" ? 75 :
+                            islandSize == "extraBig" ? 35 : 0
+                            ) {
 
                                 VStack(alignment: .leading, spacing: 14) {
                                     HStack {
@@ -491,15 +649,6 @@ private func appearanceDropdown(
                                         .foregroundStyle(.white)
 
                                         Spacer()
-
-                                        Button {
-                                            showSettings.toggle()
-                                        } label: {
-                                            Image(systemName: "gearshape")
-                                            .foregroundStyle(.gray)
-                                            .font(.system(size: 18))
-                                        }
-                                        .buttonStyle(.plain)
                                     }
 
                                     LazyVGrid(columns: [
@@ -509,12 +658,8 @@ private func appearanceDropdown(
                                         statCard("Total Shortcuts", value: "\(dataStore.totalShortcuts)", icon: "keyboard")
                                         statCard("Keys Pressed", value: "\(dataStore.totalKeyPresses)", icon: "command")
                                         statCard("Active Shortcuts", value: "\(dataStore.activeShortcuts)", icon: "checkmark.circle")
-                                        statCard("Apps Configured", value: "\(dataStore.activeShortcuts)", icon: "app")
+                                        statCard("Apps Configured", value: "\(dataStore.appsConfigured)", icon: "app")
                                     }
-
-                                Text("Recent Activity")
-                                .font(.headline)
-                                .foregroundStyle(.white)
                                 }
                                 .containerRelativeFrame(.vertical)
 
@@ -523,23 +668,47 @@ private func appearanceDropdown(
                                     .font(.headline)
                                     .foregroundStyle(.white)
 
-                                    LiveKeyboardView(pressedKeys: dataStore.pressedKeys)
-                                }
-                                .containerRelativeFrame(.vertical)
+                                    LiveKeyboardView(
+                                        pressedKeys: dataStore.pressedKeys,
+                                        scale: keyboardScale
+                                        )
+                            }
+                            .containerRelativeFrame(.vertical)
+                            .clipped()
                                 
-                                VStack(alignment: .leading, spacing: 12) {
-                                    Text("Analytics")
+                                VStack(alignment: .leading, spacing: 14) {
+                                    Text("Keyboard Analytics")
                                     .font(.headline)
                                     .foregroundStyle(.white)
 
-                                    Text("Your keyboard analytics will appear here.")
-                                    .foregroundStyle(.gray)
+                                    LazyVGrid(columns: [
+                                        GridItem(.flexible()),
+                                        GridItem(.flexible())
+                                    ], spacing: 10) {
 
-                                Spacer()
+                                        statCard(
+                                            "Total Key Presses",
+                                            value: "\(dataStore.totalKeyPresses)",
+                                            icon: "keyboard"
+                                        )
+
+                                        statCard(
+                                            "Most Pressed Key",
+                                            value: "\(dataStore.mostPressedKey) (\(dataStore.mostPressedKeyCount) times)",
+                                            icon: "key"
+                                        )
+
+                                        statCard(
+                                            "Most Used Modifier",
+                                            value: "\(dataStore.mostUsedModifier) (\(dataStore.mostUsedModifierCount) times)",
+                                            icon: "command"
+                                        )
+                                    }
+
+                                    Spacer()
                                 }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                                 .containerRelativeFrame(.vertical)
-                            }
+                                .frame(maxWidth: .infinity, alignment: .topLeading)                            }
                             .scrollTargetLayout()
                         }
                     }
@@ -600,44 +769,49 @@ private func appearanceDropdown(
 
 struct LiveKeyboardView: View {
     let pressedKeys: Set<String>
+    let scale: CGFloat
 
     private let rows = [
-        ["esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12"],
-        ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "="],
-        ["tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]"],
-        ["caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";","'"],
-        ["shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/"],
-        ["fn", "control", "option", "command", "space", "command", "option", "←", "↑", "↓", "→"]
+        ["esc", "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "Touch ID"],
+        ["`", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "-", "=", "Delete"],
+        ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "[", "]", "\\"],
+        ["Caps Lock", "A", "S", "D", "F", "G", "H", "J", "K", "L", ";","'", "Return"],
+        ["Shift", "Z", "X", "C", "V", "B", "N", "M", ",", ".", "/", "Shift"],
+        ["Fn", "Control", "Option", "Command", "Space", "Command", "Option"]
     ]
 
     private func keyWidth(_ key: String) -> CGFloat {
         switch key {
-            case "space": return 125
-            case "shift": return 55
-            case "command": return 44
-            case "control", "option": return 40
-            case "tab", "caps": return 34
-            case "esc": return 30
-            default: return 24
+            case "Touch ID": return 90
+            case "Delete": return 130
+            case "Tab": return 115
+            case "Caps Lock": return 75
+            case "Return": return 180
+            case "Shift": return 125
+            case "Space": return 290
+            case "Fn": return 75
+            case "Control": return 75
+            case "Option": return 65
+            case "Command": return 95
+            case "Esc": return 70
+            default: return 58
         }
     }
 
     private func keyCode(_ key: String) -> [String] {
         switch key {
-            case "esc": return ["Escape"]
-            case "space": return ["Space"]
-            case "fn": return ["Fn"]
-            case "tab": return ["Tab"]
-            case "caps": return ["CapsLock"]
-            case "shift": return ["ShiftLeft", "ShiftRight"]
-            case "control": return ["ControlLeft", "ControlRight"]
-            case "option": return ["AltLeft", "AltRight"]
-            case "command": return ["MetaLeft", "MetaRight"]
-
-            case "←": return ["ArrowLeft"]
-            case "↑": return ["ArrowUp"]
-            case "↓": return ["ArrowDown"]
-            case "→": return ["ArrowRight"]
+            case "Esc": return ["Escape"]
+            case "Space": return ["Space"]
+            case "Fn": return ["Fn"]
+            case "Tab": return ["Tab"]
+            case "Caps Lock": return ["CapsLock"]
+            case "Delete": return ["Backspace"]
+            case "Return": return ["Enter"]
+            case "Shift": return ["ShiftLeft", "ShiftRight"]
+            case "Control": return ["ControlLeft", "ControlRight"]
+            case "Option": return ["AltLeft", "AltRight"]
+            case "Command": return ["MetaLeft", "MetaRight"]
+            case "\\": return ["Backslash"]
 
             case "`": return ["Backquote"]
             case "-": return ["Minus"]
@@ -657,7 +831,7 @@ struct LiveKeyboardView: View {
                 if character >= "A" && character <= "Z" {
                     return ["Key\(character)"]
                 }
-                if character >= "0" && character <= "g" {
+                if character >= "0" && character <= "9" {
                     return ["Digit\(character)"]
                 }
             }
@@ -670,33 +844,57 @@ struct LiveKeyboardView: View {
         }
     }
 
-    var body: some View {
-        VStack(spacing: 6) {
+var body: some View {
+    VStack(spacing: 7) {
         ForEach(rows.indices, id: \.self) { row in
-        HStack(spacing: 6) {
-        ForEach(rows[row], id: \.self) { key in
-        let isPressed = keyCode(key).contains {
-            pressedKeys.contains($0)
-        }
-
-        Text(key == "space" ? "" : key.uppercased())
-        .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(isPressed ? .black : .white)
-        .frame(width: keyWidth(key), height: 27)
-        .background(
-            isPressed ? Color.green : Color.white.opacity(0.12)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-             }
+        HStack(spacing: 7) {
+            ForEach(Array(rows[row].enumerated()), id: \.offset) {_, key in
+            let isPressed = keyCode(key).contains {
+                pressedKeys.contains($0)
             }
+
+            Text(key == "Space" ? "" : key.uppercased())
+            .font(.system(
+                size: row == 0 ? 12 : 11,
+                weight: .semibold
+            ))
+            .foregroundStyle(isPressed ? .black : .white)
+            .frame(
+                width: keyWidth(key),
+                height: row == 0 ? 42 : 58
+            )
+            .background(
+                isPressed
+                ? Color.white
+                : Color(
+                    red: 0.17,
+                    green: 0.17,
+                    blue: 0.17
+                )
+            )
+            .clipShape(
+                RoundedRectangle(cornerRadius: 6)
+            )
+            .animation(.easeOut(duration: 0.12), value: isPressed)
+        }
         }
     }
+}
+.padding(10)
+.background(Color(red: 0.09, green: 0.09, blue: 0.09))
+.clipShape(RoundedRectangle(cornerRadius: 9))
+
+.frame(width: 995, height: 387)
+.scaleEffect(scale)
+.frame(width: 995 * scale, height: 387 * scale)
+
+.frame(maxWidth: .infinity, alignment: .center)
     }
 }
 
 class IslandPanel: NSPanel {
     override var canBecomeKey: Bool {
-        true
+        false
     }
 
     override var canBecomeMain: Bool {
@@ -719,28 +917,6 @@ let screen = NSScreen.screens.first {
 } ?? NSScreen.screens.first(where: {
     $0.localizedName == "Built-in Display"
 }) ?? NSScreen.main!
-
-print("\n--- App Hop Display Detection ---")
-
-for display in NSScreen.screens {
-    print("\nDisplay:", display.localizedName)
-    print("Resolution:", display.frame.size)
-    print("Safe area:", display.safeAreaInsets)
-
-    if let left = display.auxiliaryTopLeftArea,
-    let right = display.auxiliaryTopRightArea,
-    right.minX > left.maxX {
-
-        print("Type: Macbook-style notch detected")
-        print("Notch width:", right.minX - left.maxX)
-
-    } else {
-        print("Type: No physical notch detected")
-    }
-}
-
-print("\nCurrently selected display:", screen.localizedName)
-print("---------------------------------\n")
 
 let width: CGFloat = 620
 let height: CGFloat = 270
@@ -801,8 +977,5 @@ hostingView.layer?.backgroundColor = NSColor.clear.cgColor
 
 panel.contentView = hostingView
 panel.orderFrontRegardless()
-
-print("App Hop native island started")
-print("Island frame:", panel.frame)
 
 app.run()

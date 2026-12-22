@@ -90,12 +90,36 @@
         <h1>Keyboard</h1>
         <div id="keyboardDisplay"></div>
 
-        <div id="keyboardAnalytics">
-            <h2>Keyboard Analytics</h2>
-            <p>Total key presses: <span id ="totalKeyPresses">0</span></p>
-            <p>Most pressed key: <span id="mostPressedKey">None</span></p>
-            <p>Most used modifier: <span id="mostUsedModifier">None</span></p>
-        </div>
+        <<div id="keyboardAnalytics">
+    <h2>Keyboard Analytics</h2>
+    <p>Total key presses: <span id="totalKeyPresses">0</span></p>
+    <p>Most pressed key: <span id="mostPressedKey">None</span></p>
+    <p>Most used modifier: <span id="mostUsedModifier">None</span></p>
+</div>
+
+<div id="keyboardSetup">
+    <h2>Keyboard Setup</h2>
+    <p>Some macOS permissions and settings are required for App Hop to detect all keyboard inputs.</p>
+
+    <h3>1. Enable App Hop Permissions</h3>
+    <ol>
+        <li>Open System Settings.</li>
+        <li>Go to Privacy & Security → Input Monitoring.</li>
+        <li>Find App Hop and enable it.</li>
+        <li>Go to Privacy & Security → Accessibility.</li>
+        <li>Add App Hop to the list and enable it.</li>
+    </ol>
+
+    <h3>2. Enable Standard Function Keys (F1–F12)</h3>
+    <ol>
+        <li>Open System Settings.</li>
+        <li>Go to Keyboard → Keyboard Shortcuts.</li>
+        <li>Select Function Keys.</li>
+        <li>Enable "Use F1, F2, etc. keys as standard function keys".</li>
+    </ol>
+
+    <p>These settings allow App Hop to detect function keys as standard keyboard inputs.</p>
+</div>
     </section>
 
     <section id ="settings" hidden>
@@ -186,14 +210,108 @@
 
                     <br><br>
 
-                    <label for="islandStyle">
-                        
-                        <select id="islandStyle">
-                            <option value="auto">Automatic</option>
-                            <option value="Macbook Notch"></option>
-                            <option value="Floating Pill"></option>
+                    <h3>Island Preset</h3>
+                    <p>Choose the size of your App Hop Island.</p>
+
+                    <select id="islandStyle">
+                        <option value="default">Default</option>
+                        <option value="medium">Medium</option>
+                        <option value="large">Large</option>
+                    </select>
+
+                    <br><br>
+
+                    <div class="islandAdvancedHeader">
+                        <button type="button" id="islandAdvancedToggle">
+                            Advanced ↑
+                        </button>
+                    </div>
+
+                    <div id="islandAdvancedSettings" hidden>
+                        <h3>Size & Layout</h3>
+
+                        <label for="islandWidthStyle">Width</label>
+                        <select id="islandWidthStyle">
+                            <option value="notch">Notch</option>
+                            <option value="slightlyWide">Slightly Wider</option>
+                            <option value="wide">Wide</option>
                         </select>
-                    </label>
+
+                        <br><br>
+
+                        <label for="islandHeightStyle">Height</label>
+                        <select id="islandHeightStyle">
+                            <option value="normal">Normal</option>
+                            <option value="slightlyTall">Slightly Tall</option>
+                            <option value="tall">Tall</option>
+                        </select>
+
+                        <br><br>
+
+                        <label for="islandSize">Island Size</label>
+                        <select id="islandSize">
+                            <option value="default">Default</option>
+                            <option value="big">Big</option>
+                            <option value="extraBig">Extra Big</option>
+                            <option value="extraLarge">Extra Large</option>
+                        </select>
+
+                        <br><br>
+
+                        <h3>Appearance</h3>
+
+                        <label for="islandOutlineThickness">Notch Outline</label>
+                        <select id="islandOutlineThickness">
+                            <option value="off">Off</option>
+                            <option value="thin">Thin</option>
+                            <option value="medium">Medium</option>
+                            <option value="thick">Thick</option>
+                            <option value="extra">Extra Thick</option>
+                        </select>
+
+                        <br><br>
+
+                        <h3>Logos & Text</h3>
+
+                        <label for="islandLogoStyle">Logo Position</label>
+                        <select id="islandLogoStyle">
+                            <option value="none">None</option>
+                            <option value="left">Left</option>
+                            <option value="right">Right</option>
+                            <option value="both">Both</option>
+                        </select>
+
+                        <br><br>
+
+                        <label for="islandTextStyle">Text</label>
+                        <select id="islandTextStyle">
+                            <option value="on">On</option>
+                            <option value="off">Off</option>
+                        </select>
+
+                        <br><br>
+
+                        <h3>Notch & Shape</h3>
+
+                        <label for="islandCornerStyle">Corner Roundness</label>
+                        <select id="islandCornerStyle">
+                            <option value="default">Default</option>
+                            <option value="small">Small</option>
+                            <option value="medium">Medium</option>
+                            <option value="large">Large</option>
+                            <option value="extra">Extra Large</option>
+                        </select>
+
+                        <br><br>
+
+                        <label for="islandShape">Island Shape</label>
+                        <select id="islandShape">
+                            <option value="notch">Notch</option>
+                            <option value="pill">Pill</option>
+                            <option value="rectangle">Floating Rectangle</option>
+                        </select>
+
+                </div>
                 </div>
 
                 <div class="settingsPanel" id="keyboardSettings" hidden>

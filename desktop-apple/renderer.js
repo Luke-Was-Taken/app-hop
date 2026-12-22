@@ -916,15 +916,30 @@ showKeyboardAnalytics.addEventListener('change', async () => {
     analyticsPanel.style.display = enabled ? '' : 'none';
 });
 
-const showIsland= document.getElementById('showIsland');
+const showIsland = document.getElementById('showIsland');
 const islandStyle = document.getElementById('islandStyle');
+
+const islandAdvancedToggle = document.getElementById('islandAdvancedToggle');
+const islandAdvancedSettings = document.getElementById('islandAdvancedSettings');
+
+islandAdvancedToggle.addEventListener('click', () => {
+    const isOpening = islandAdvancedSettings.hidden;
+
+    islandAdvancedSettings.hidden = !isOpening;
+    islandAdvancedToggle.textContent = isOpening
+    ? 'Advanced ↓'
+    : 'Advanced ↑';
+});
 
 async function loadIslandSettings() {
     const enabled = await window.appHop.getShowIsland();
-    const style = await window.appHop.getIslandStyle();
+    const savedStyle = await window.appHop.getIslandStyle();
 
     showIsland.checked = enabled;
-    islandStyle.value = style;
+
+    islandStyle.value = ['default', 'medium', 'large'].includes(savedStyle)
+    ? savedStyle
+    : 'default';
 }
 
 loadIslandSettings();
@@ -936,3 +951,84 @@ showIsland.addEventListener('change', async () => {
 islandStyle.addEventListener('change', async () => {
     await window.appHop.setIslandStyle(islandStyle.value);
 });
+
+const islandAppearanceControls = {
+    logoStyle: document.getElementById('islandLogoStyle'),
+    textStyle: document.getElementById('islandTextStyle'),
+    widthStyle: document.getElementById('islandWidthStyle'),
+    heightStyle: document.getElementById('islandHeightStyle'),
+    cornerStyle: document.getElementById('islandCornerStyle'),
+    islandSize: document.getElementById('islandSize'),
+    outlineThickness: document.getElementById('islandOutlineThickness'),
+    islandShape: document.getElementById('islandShape')
+};
+
+async function loadIslandAppearance() {
+    const appearance = await window.appHop.getIslandAppearance();
+
+    for (const [setting, control] of Object.entries(islandAppearanceControls)) {
+        if (control && appearance[setting] !== undefined) {
+            control.value = appearance[setting];
+        }
+    }
+}
+
+for (const [setting, control] of Object.entries(islandAppearanceControls)) {
+
+    control.addEventListener('change', async () => {
+        const value = control.type === 'range'
+        ? Number(control.value)
+        : control.value;
+
+        await window.appHop.setIslandAppearance({
+            [setting]: value
+        });
+    });
+}
+
+const islandPresets = {
+    default: {
+        widthStyle: 'slightlyWide',
+        heightStyle: 'normal',
+        islandSize: 'extraBig',
+        outlineThickness: 'off',
+        logoStyle: 'both',
+        textStyle: 'on',
+        cornerStyle: 'default',
+        islandShape: 'notch'
+    },
+    medium: {
+        widthStyle: 'slightlyWide',
+        heightStyle: 'slightlyTall',
+        islandSize: 'extraBig',
+        outlineThickness: 'off',
+        logoStyle: 'both',
+        textStyle: 'on',
+        cornerStyle: 'default',
+        islandShape: 'notch'
+    },
+    large: {
+        widthStyle: 'wide',
+        heightStyle: 'tall',
+        islandSize: 'extraBig',
+        outlineThickness: 'off',
+        logoStyle: 'both',
+        textStyle: 'on',
+        cornerStyle: 'default',
+        islandShape: 'notch'
+    }
+};
+
+islandStyle.addEventListener('change', async () => {
+    const preset = islandPresets[islandStyle.value];
+
+    if (!preset) return;
+
+    for (const [setting, value] of Object.entries(preset)) {
+        islandAppearanceControls[setting].value = value;
+    }
+
+    await window.appHop.setIslandAppearance(preset);
+});
+
+loadIslandAppearance();

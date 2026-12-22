@@ -1,1 +1,0 @@
-console.log('App Hop Island loaded');

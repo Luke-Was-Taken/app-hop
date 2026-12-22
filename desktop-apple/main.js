@@ -3,6 +3,7 @@ let mainWindow;
 let tray = null;
 let islandWindow = null;
 let islandProcess = null;
+let isQuitting = false;
 function createTray() {
     const iconPath = path.join(__dirname, 'assets', 'tray-icon.png');
 
@@ -13,18 +14,24 @@ function createTray() {
 
     tray = new Tray(icon);
     tray.setToolTip('App Hop');
-    console.log('Tray created:', !!tray);
-    console.log('Tray bounds:', tray.getBounds());
 
     const contextMenu = Menu.buildFromTemplate([
         {
             label: 'Open App Hop',
             click: () => {
                 if (!mainWindow) createWindow();
-
                 mainWindow.show();
                 mainWindow.focus();
+
             }
+        },
+        {
+            label: 'Hide App Hop',
+            click: () => {
+                if (mainWindow) {
+                    mainWindow.hide();
+                }
+            }     
         },
         {
             label: 'Quit App Hop',
@@ -52,17 +59,26 @@ let appData = {
         accent: 'black',
         keyboardAnalytics: true,
         showIsland: true,
-        islandStyle: 'auto'
+        islandStyle: 'default',
+
+        logoStyle: 'both',
+        textStyle: 'center',
+        widthStyle: 'wide',
+        heightStyle: 'slightlyTall',
+        cornerStyle: 'default',
+        islandSize: 'extraLarge',
+        outlineThickness: 'off',
+        islandShape: 'notch'
     },
     analytics: {
         totalKeyPresses: 0,
         keyCounts: {},
         pressedKeys: [],
         modifierCounts: {
-            Ctrl: 0,
+            Control: 0,
             Shift: 0,
-            Alt: 0,
-            Win: 0
+            Option: 0,
+            Command: 0
         }
     }
 };
@@ -85,6 +101,19 @@ function loadData() {
                     ...(savedData.analytics || {})
                 }
             };
+            appData.analytics.keyCounts ||= {};
+            if (!['default', 'medium', 'large'].includes(appData.settings.islandStyle)) {
+                appData.settings.islandStyle = 'default';
+            }
+
+            const oldModifiers = appData.analytics.modifierCounts || {};
+
+            appData.analytics.modifierCounts = {
+                Control: oldModifiers.COntrol ?? oldModifiers.Ctrl ?? 0,
+                Shift: oldModifiers.Shift ?? 0,
+                Option: oldModifiers.Option ?? oldModifiers.Alt ?? 0,
+                Command: oldModifiers.Command ?? oldModifiers.Win ?? 0
+            };
         }
     } catch (error) {
         console.error('Could not load App Hop data:', error);
@@ -93,7 +122,15 @@ function loadData() {
 
 function saveData() {
     try {
-        fs.writeFileSync(dataPath, JSON.stringify(appData, null, 4), 'utf8');
+        const tempPath = dataPath + '.tmp';
+
+        fs.writeFileSync(
+            tempPath,
+            JSON.stringify(appData, null, 4),
+            'utf8'
+    );
+
+        fs.renameSync(tempPath, dataPath);
     } catch (error) {
         console.error('Could not save App Hop data:', error);
     }
@@ -115,17 +152,21 @@ function createWindow() {
 
     mainWindow.loadFile('index.html');
     mainWindow.on('close', (event) => {
-        if (appData.settings.minimiseToTray) {
+        if (appData.settings.minimiseToTray && !isQuitting) {
             event.preventDefault();
             mainWindow.hide();
         }
     });
 }
 
+app.on('before-quit', () => {
+    isQuitting = true;
+    stopNativeIsland();
+    globalShortcut.unregisterAll();
+});
+
 function createIslandWindow() {
     const display = screen.getPrimaryDisplay();
-    console.log('Display bounds:', display.bounds);
-    console.log('Display work area;', display.workArea);
     const { x, y, width } = display.bounds;
     const islandWidth = 240;
     const islandHeight = 42;
@@ -154,8 +195,6 @@ function createIslandWindow() {
 
     islandWindow.setVisibleOnAllWorkspaces(true);
     islandWindow.setAlwaysOnTop(true, 'screen-saver');
-    console.log('Island position:', islandWindow.getBounds());
-    console.log('Display:', screen.getPrimaryDisplay().bounds);
     islandWindow.loadFile('island.html');
 
     islandWindow.on('closed', () => {
@@ -166,7 +205,9 @@ function createIslandWindow() {
 function startNativeIsland() {
     if (islandProcess) return;
 
-    const islandPath = path.join(__dirname, 'AppHopIsland');
+    const islandPath = app.isPackaged
+    ? path.join(process.resourcesPath, 'AppHopIsland')
+    : path.join(__dirname, 'AppHopIsland');
 
     islandProcess = spawn(islandPath, [dataPath], {
         stdio: 'inherit'
@@ -181,8 +222,6 @@ function startNativeIsland() {
         islandProcess = null;
         console.log('Native island stopper');
     });
-
-    console.log('Native island started');
 }
 
 function stopNativeIsland() {
@@ -445,11 +484,59 @@ ipcMain.handle('get-island-style', () => {
 });
 
 ipcMain.handle('set-island-style', (event, style) => {
-    if (!['auto', 'notch', 'pill'].includes(style)) return false;
+    if (!['default', 'medium', 'large'].includes(style)) return false;
 
     appData.settings.islandStyle = style;
     saveData();
+    return true;
+});
 
+ipcMain.handle('get-island-appearance', () => {
+    const {
+        logoStyle,
+        textStyle,
+        widthStyle,
+        heightStyle,
+        cornerStyle,
+        islandSize,
+        outlineThickness,
+        islandShape
+    } = appData.settings;
+
+    return {
+        logoStyle,
+        textStyle,
+        widthStyle,
+        heightStyle,
+        cornerStyle,
+        islandSize,
+        outlineThickness,
+        islandShape
+    };
+});
+
+ipcMain.handle('set-island-appearance', (event, settings) => {
+    if (!settings || typeof settings !== 'object') return false;
+
+    const stringSettings = [
+        'logoStyle',
+        'textStyle',
+        'widthStyle',
+        'heightStyle',
+        'cornerStyle',
+        'islandSize',
+        'outlineThickness',
+        'islandShape'
+    ];
+
+    for (const key of stringSettings) {
+        if (settings[key] !== undefined) {
+            if (typeof settings[key] !== 'string') return false;
+            appData.settings[key] = settings[key];
+        }
+    }
+
+    saveData();
     return true;
 });
 
@@ -504,6 +591,37 @@ ipcMain.handle('set-analytics', (event, analytics) => {
     saveData();
     return true;
 });
+function getModifierName(code) {
+    if (code.startsWith('Meta')) return 'Command';
+    if (code.startsWith('Alt')) return 'Option';
+    if (code.startsWith('Control')) return 'Control';
+    if (code.startsWith('Shift')) return 'Shift';
+
+return null;
+}
+
+function getAnalyticsKeyName(event) {
+const specialKeys = {
+    Space: 'Space',
+    Enter: 'Return',
+    Backspace: 'Delete',
+    CapsLock: 'Caps Lock',
+    Tab: 'Tab',
+    Escape: 'Escape'
+};
+
+if (specialKeys[event.code]) {
+    return specialKeys[event.code];
+}
+
+if (event.key === ' ') return 'Space';
+
+if (event.key && event.key.length === 1) {
+    return event.key.toUpperCase();
+}
+
+return event.key || event.code;
+}
 
 app.whenReady().then(() => {
     loadData();
@@ -531,8 +649,28 @@ app.whenReady().then(() => {
     createWindow();
 hook.on('keydown', (event) => {
     if (!event.code) return;
+    if (event.code === 'CapsLock') console.log('CAPS DOWN');
+
+    const wasPressed = pressedKeys.has(event.code);
 
     pressedKeys.add(event.code);
+
+    if (!wasPressed) {
+        appData.analytics.totalKeyPresses =
+        (appData.analytics.totalKeyPresses || 0) + 1;
+
+        const modifier = getModifierName(event.code);
+
+        if (modifier) {
+            appData.analytics.modifierCounts[modifier] =
+            (appData.analytics.modifierCounts[modifier] || 0) + 1;
+        } else {
+            const keyName = getAnalyticsKeyName(event);
+
+            appData.analytics.keyCounts[keyName] =
+            (appData.analytics.keyCounts[keyName] || 0) + 1;
+        }
+    }
 
     appData.analytics.pressedKeys = [...pressedKeys];
     saveData();
@@ -551,7 +689,7 @@ hook.on('keydown', (event) => {
 
 hook.on('keyup', (event) => {
     if (!event.code) return;
-
+    if (event.code === 'CapsLock') console.log('CAPS UP');
     pressedKeys.delete(event.code);
 
     appData.analytics.pressedKeys = [...pressedKeys];

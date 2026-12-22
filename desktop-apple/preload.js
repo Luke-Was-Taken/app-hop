@@ -21,6 +21,11 @@ contextBridge.exposeInMainWorld('appHop', {
         ipcRenderer.invoke('set-show-island', enabled),
 
     getIslandStyle: () => ipcRenderer.invoke('get-island-style'),
+    getIslandAppearance: () =>
+        ipcRenderer.invoke('get-island-appearance'),
+
+    setIslandAppearance: (settings) =>
+        ipcRenderer.invoke('set-island-appearance', settings),
 
     setIslandStyle: (style) =>
         ipcRenderer.invoke('set-island-style', style),
