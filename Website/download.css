@@ -1,0 +1,85 @@
+
+body {
+    background-color: #111111;
+    color: white;
+    font-family: Arial, sans-serif;
+    margin: 0;
+}
+
+header {
+    background-color: #1c1c1c;
+    border-bottom: 1px solid #333333;
+    padding: 20px 40px;
+}
+
+nav {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+nav ul {
+    display: flex;
+    list-style: none;
+    gap: 25px;
+    margin: 0;
+    padding: 0;
+}
+
+nav a {
+    color: white;
+    text-decoration: none;
+}
+
+.logo {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+nav a:hover {
+    color: #39ff14;
+}
+
+main {
+    max-width: 900px;
+    margin: auto;
+    padding: 50px 25px;
+}
+
+.downloadOptions {
+    display: flex;
+    gap: 25px;
+    margin-top: 35px;
+}
+
+.downloadOptions div {
+    background-color: #1c1c1c;
+    border: 1px solid #333333;
+    border-radius: 8px;
+    padding: 25px;
+    flex: 1;
+}
+
+.downloadOptions a {
+    color: #39ff14;
+    text-decoration: none;
+}
+
+.downloadOptions a:hover {
+    text-decoration: underline;
+}
+
+@media (max-width: 600px) {
+    header {
+        padding: 18px 20px;
+    }
+
+    nav {
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    .downloadOptions {
+        flex-direction: column;
+    }
+}
