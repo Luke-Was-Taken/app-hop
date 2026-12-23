@@ -1,20 +1,52 @@
-# app-hop
-S
-An app to let you easily switch inbetween apps using keyboard shortcuts.
+App Hop
 
-Tech stack here like what programs, frameworks and languages where used
+Your Keyboard, Your Shortcuts, In your Control.
 
-Information about how i made it and how i got the idea and stuff
+website: https://luke-was-taken.github.io/app-hop/
+download: https://luke-was-taken.github.io/app-hop/download.html
+github: https://github.com/Luke-Was-Taken/app-hop
 
-Add a instalation guide here
+Feautures:
 
-Remember to add a demo link here once done
+-App Switching
+-Custom Shortcuts
+-Multiple Actions
+-Keyboard Analytics
+-App Hop Dynamic Island
 
-Add screenshots here about the app
+Screenshots:
 
-Remember:
-What does my project do
-Why did i make my project
-How was my project made
+Dashboard
+![App Hop Dashboard](screenshots/dashboard.png)
 
-#Look back on this link because it has a guide to make the read me better and also provides a example https://phantom.hackclub.com/guides/readme
+Custom Shortcuts
+![App Hop Shortcuts](screenshots/shortcuts.png)
+
+Keyboard Analytics
+![App Hop Keyboard Analytics](screenshots/keyboard.png)
+
+App Hop Settings
+![App Hop Settings](screenshots/settings.png)
+
+Installation
+
+Download app hop from the website https://luke-was-taken.github.io/app-hop/
+
+Windows:
+
+1. Download the windows installer.
+2. Open the exe file.
+3. Follow the installer instructions.
+4. Launch App Hop.
+5. Enjoy!
+
+Apple:
+
+1. Download the MacOS installer
+2. Drag the file into the applications folder
+3. Open the dmg file.
+4. Enable Input Monitoring and Accesibility permissions in System settings > Privacy & Security
+5. Open App Hop
+6. Enjoy!
+
+Made by Luke.
