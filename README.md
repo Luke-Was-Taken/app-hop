@@ -3,7 +3,9 @@ App Hop
 Your Keyboard, Your Shortcuts, In your Control.
 
 website: https://luke-was-taken.github.io/app-hop/
+
 download: https://luke-was-taken.github.io/app-hop/download.html
+
 github: https://github.com/Luke-Was-Taken/app-hop
 
 Feautures:
